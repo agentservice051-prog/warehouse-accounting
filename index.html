@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Складской учёт</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        body { font-family: sans-serif; padding: 20px; text-align: center; }
+        #reader { width: 100%; max-width: 400px; margin: 0 auto; }
+        .result-box { margin-top: 20px; padding: 15px; border: 1px solid #ccc; border-radius: 8px; text-align: left; }
+        .hidden { display: none; }
+        input, button { padding: 10px; margin: 5px; font-size: 16px; }
+    </style>
+</head>
+<body>
+
+    <h2>Сканер ячеек</h2>
+    
+    <!-- Контейнер для камеры -->
+    <div id="reader"></div>
+
+    <!-- Блок с результатом -->
+    <div id="result" class="result-box hidden">
+        <h3>Данные ячейки: <span id="cellAddress"></span></h3>
+        <div id="itemsList"></div>
+        <hr>
+        <h4>Действие</h4>
+        <input type="text" id="skuInput" placeholder="SKU (Артикул)">
+        <input type="number" id="qtyInput" placeholder="Кол-во" value="1">
+        <br>
+        <button onclick="updateStock('add')" style="background: #4CAF50; color: white;">Приход</button>
+        <button onclick="updateStock('remove')" style="background: #f44336; color: white;">Расход</button>
+    </div>
+
+    <script>
+        // !!! ВСТАВЬТЕ СЮДА URL ВАШЕГО ВЕБ-ПРИЛОЖЕНИЯ ИЗ ШАГА 2 !!!
+        const API_URL = 'https://script.google.com/macros/s/ВАШ_ID/exec';
+        
+        let currentAddress = '';
+
+        // Инициализация сканера
+        function onScanSuccess(decodedText, decodedResult) {
+            // decodedText - это наш адрес (например, A1-1-1)
+            currentAddress = decodedText.trim();
+            document.getElementById('cellAddress').innerText = currentAddress;
+            
+            // Запрашиваем данные с бэкенда
+            fetch(`${API_URL}?action=get&address=${currentAddress}`)
+                .then(response => response.json())
+                .then(data => {
+                    let html = '';
+                    if (data.length === 0) {
+                        html = '<p>Ячейка пуста.</p>';
+                    } else {
+                        data.forEach(item => {
+                            html += `<p><b>${item.name}</b> (SKU: ${item.sku}) — <b>${item.qty} шт.</b></p>`;
+                        });
+                    }
+                    document.getElementById('itemsList').innerHTML = html;
+                    document.getElementById('result').classList.remove('hidden');
+                })
+                .catch(err => alert('Ошибка: ' + err));
+        }
+
+        // Обновление остатков
+        function updateStock(type) {
+            const sku = document.getElementById('skuInput').value;
+            const qty = document.getElementById('qtyInput').value;
+            
+            if (!sku) return alert('Введите SKU');
+            
+            fetch(`${API_URL}?action=update&address=${currentAddress}&sku=${sku}&qty=${qty}&type=${type}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('Успешно!');
+                        // Перезапрашиваем данные, чтобы обновить экран
+                        onScanSuccess(currentAddress, null); 
+                    } else {
+                        alert('Ошибка: ' + data.error);
+                    }
+                });
+        }
+
+        // Запуск камеры
+        let html5QrcodeScanner = new Html5QrcodeScanner(
+            "reader", { fps: 10, qrbox: 250 });
+        html5QrcodeScanner.render(onScanSuccess);
+    </script>
+</body>
+</html>
