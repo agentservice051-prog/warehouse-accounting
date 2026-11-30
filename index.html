@@ -7,7 +7,7 @@
     <script src="https://unpkg.com/html5-qrcode"></script>
     <style>
         body { font-family: sans-serif; padding: 20px; text-align: center; background: #f4f4f9; }
-        #reader { width: 100%; max-width: 400px; margin: 0 auto; border-radius: 10px; overflow: hidden; }
+        #reader, #reader-move { width: 100%; max-width: 400px; margin: 0 auto; border-radius: 10px; overflow: hidden; }
         .result-box { margin-top: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; text-align: left; background: white; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
         .hidden { display: none; }
         input, select, button { padding: 10px; margin: 5px 0; font-size: 16px; width: 100%; box-sizing: border-box; border-radius: 5px; border: 1px solid #ccc; }
@@ -18,13 +18,14 @@
         .btn-confirm { background: #FF9800; }
         .action-panel { margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee; }
         .item-info { font-size: 0.9em; color: #555; margin-bottom: 5px; }
+        #movePanel { background: #fff3e0; padding: 15px; border-radius: 5px; margin-top: 15px; }
     </style>
 </head>
 <body>
 
     <h2>Сканер ячеек</h2>
     
-    <!-- Контейнер для камеры -->
+    <!-- Основной сканер -->
     <div id="reader"></div>
 
     <!-- Блок с результатом -->
@@ -40,6 +41,9 @@
             
             <label>Выберите товар:</label>
             <select id="skuSelect"></select>
+            <div id="manualInputContainer" class="hidden">
+                <input type="text" id="manualSku" placeholder="Введите новый SKU">
+            </div>
 
             <label>Количество:</label>
             <input type="number" id="qtyInput" placeholder="Кол-во" value="1" min="1">
@@ -50,11 +54,16 @@
                 <button onclick="showMovePanel()" class="btn-move">Переместить</button>
             </div>
 
-            <!-- Панель перемещения -->
-            <div id="movePanel" class="hidden" style="margin-top: 15px; background: #fff3e0; padding: 10px; border-radius: 5px;">
-                <label>Куда переместить? (Отсканируйте или введите адрес):</label>
+            <!-- Панель перемещения со своим сканером -->
+            <div id="movePanel" class="hidden">
+                <p style="font-weight: bold; text-align: center;">Куда переместить?</p>
+                
+                <!-- Сканер для перемещения -->
+                <div id="reader-move"></div>
+                <p style="text-align: center; font-size: 12px; color: #666; margin: 5px 0;">Или введите адрес вручную:</p>
+
                 <input type="text" id="targetAddress" placeholder="Адрес ячейки (напр. A1-2-1)">
-                <button onclick="confirmMove()" class="btn-confirm">Подтвердить перемещение</button>
+                <button onclick="confirmMove()" class="btn-confirm" style="margin-top: 10px;">Подтвердить перемещение</button>
             </div>
         </div>
     </div>
@@ -64,21 +73,28 @@
         const API_URL = 'https://script.google.com/macros/s/AKfycby9aASGBY0RBH3VZQ9K2f7Cz32MUfU2ZxIasxTus-xl5IduMRc9pkWdJiPpORpdF8yx/exec';
         
         let currentAddress = '';
-        let currentItems = []; // Храним список товаров текущей ячейки
+        let mainScanner = null;
+        let moveScanner = null;
 
-        // Инициализация сканера
+        // Инициализация основного сканера
+        function initMainScanner() {
+            mainScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
+            mainScanner.render(onScanSuccess);
+        }
+
+        // Обработка сканирования основной ячейки
         function onScanSuccess(decodedText, decodedResult) {
             currentAddress = decodedText.trim();
             document.getElementById('cellAddress').innerText = currentAddress;
             
-            // Сбрасываем панель перемещения
+            // Сбрасываем панели
             document.getElementById('movePanel').classList.add('hidden');
+            document.getElementById('manualInputContainer').classList.add('hidden');
             
             // Запрашиваем данные с бэкенда
             fetch(`${API_URL}?action=get&address=${currentAddress}`)
                 .then(response => response.json())
                 .then(data => {
-                    currentItems = data; // Сохраняем данные
                     const listDiv = document.getElementById('itemsList');
                     const select = document.getElementById('skuSelect');
                     
@@ -87,24 +103,18 @@
 
                     if (data.length === 0) {
                         listDiv.innerHTML = '<p>Ячейка пуста.</p>';
-                        // Оставляем селект пустым, чтобы можно было сделать Приход
+                        // Показываем поле для ручного ввода нового SKU
+                        document.getElementById('manualInputContainer').classList.remove('hidden');
                         const option = document.createElement('option');
                         option.value = '';
-                        option.text = '-- Введите SKU вручную (новая позиция) --';
+                        option.text = '-- Новая позиция --';
                         select.appendChild(option);
-                        document.getElementById('skuSelect').insertAdjacentHTML('afterend', '<input type="text" id="manualSku" placeholder="Введите новый SKU" style="margin-top:5px;">');
                     } else {
-                        // Удаляем поле ручного ввода, если оно было
-                        const manualInput = document.getElementById('manualSku');
-                        if (manualInput) manualInput.remove();
-
-                        // Заполняем выпадающий список
                         data.forEach(item => {
                             const option = document.createElement('option');
                             option.value = item.sku;
                             option.text = `${item.sku} (${item.qty} шт.)`;
                             select.appendChild(option);
-
                             listDiv.innerHTML += `<div class="item-info"><b>${item.name}</b> (SKU: ${item.sku}) — <b>${item.qty} шт.</b></div>`;
                         });
                     }
@@ -114,11 +124,11 @@
                 .catch(err => alert('Ошибка: ' + err));
         }
 
-        // Получить выбранный SKU (из списка или ручного ввода)
+        // Получить выбранный SKU
         function getSelectedSku() {
-            const manualInput = document.getElementById('manualSku');
-            if (manualInput && manualInput.value) {
-                return manualInput.value.trim();
+            const manualContainer = document.getElementById('manualInputContainer');
+            if (!manualContainer.classList.contains('hidden')) {
+                return document.getElementById('manualSku').value.trim();
             }
             return document.getElementById('skuSelect').value;
         }
@@ -143,9 +153,22 @@
                 .catch(err => alert('Ошибка сети: ' + err));
         }
 
-        // Показать панель перемещения
+        // Показать панель перемещения и запустить второй сканер
         function showMovePanel() {
             document.getElementById('movePanel').classList.remove('hidden');
+            
+            // Если сканер еще не создан, создаем его
+            if (!moveScanner) {
+                moveScanner = new Html5QrcodeScanner("reader-move", { fps: 10, qrbox: 200 });
+                moveScanner.render(onMoveScanSuccess);
+            }
+        }
+
+        // Обработка сканирования ячейки НАЗНАЧЕНИЯ
+        function onMoveScanSuccess(decodedText, decodedResult) {
+            document.getElementById('targetAddress').value = decodedText.trim();
+            // Визуальный сигнал, что адрес считан
+            document.getElementById('targetAddress').style.border = "2px solid #4CAF50";
         }
 
         // Подтвердить перемещение
@@ -154,7 +177,7 @@
             const sku = getSelectedSku();
             const qty = Number(document.getElementById('qtyInput').value);
 
-            if (!target || !sku || !qty) return alert('Заполните все поля');
+            if (!target || !sku || !qty) return alert('Заполните все поля (Адрес, Товар, Кол-во)');
 
             // 1. Списываем со старой ячейки
             fetch(`${API_URL}?action=update&address=${currentAddress}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=remove`)
@@ -172,6 +195,8 @@
                     if (data.success) {
                         alert('Перемещено успешно!');
                         document.getElementById('movePanel').classList.add('hidden');
+                        document.getElementById('targetAddress').style.border = "1px solid #ccc";
+                        document.getElementById('targetAddress').value = "";
                         onScanSuccess(currentAddress, null); // Обновляем экран
                     } else {
                         alert('Ошибка при добавлении: ' + data.error);
@@ -180,10 +205,8 @@
                 .catch(err => alert('Ошибка: ' + err.message));
         }
 
-        // Запуск камеры
-        let html5QrcodeScanner = new Html5QrcodeScanner(
-            "reader", { fps: 10, qrbox: 250 });
-        html5QrcodeScanner.render(onScanSuccess);
+        // Запуск основного сканера при загрузке
+        window.onload = initMainScanner;
     </script>
 </body>
 </html>
