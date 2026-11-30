@@ -6,11 +6,18 @@
     <title>Складской учёт</title>
     <script src="https://unpkg.com/html5-qrcode"></script>
     <style>
-        body { font-family: sans-serif; padding: 20px; text-align: center; }
-        #reader { width: 100%; max-width: 400px; margin: 0 auto; }
-        .result-box { margin-top: 20px; padding: 15px; border: 1px solid #ccc; border-radius: 8px; text-align: left; }
+        body { font-family: sans-serif; padding: 20px; text-align: center; background: #f4f4f9; }
+        #reader { width: 100%; max-width: 400px; margin: 0 auto; border-radius: 10px; overflow: hidden; }
+        .result-box { margin-top: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; text-align: left; background: white; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
         .hidden { display: none; }
-        input, button { padding: 10px; margin: 5px; font-size: 16px; }
+        input, select, button { padding: 10px; margin: 5px 0; font-size: 16px; width: 100%; box-sizing: border-box; border-radius: 5px; border: 1px solid #ccc; }
+        button { cursor: pointer; font-weight: bold; border: none; color: white; }
+        .btn-add { background: #4CAF50; }
+        .btn-remove { background: #f44336; }
+        .btn-move { background: #2196F3; }
+        .btn-confirm { background: #FF9800; }
+        .action-panel { margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee; }
+        .item-info { font-size: 0.9em; color: #555; margin-bottom: 5px; }
     </style>
 </head>
 <body>
@@ -22,65 +29,155 @@
 
     <!-- Блок с результатом -->
     <div id="result" class="result-box hidden">
-        <h3>Данные ячейки: <span id="cellAddress"></span></h3>
-        <div id="itemsList"></div>
-        <hr>
-        <h4>Действие</h4>
-        <input type="text" id="skuInput" placeholder="SKU (Артикул)">
-        <input type="number" id="qtyInput" placeholder="Кол-во" value="1">
-        <br>
-        <button onclick="updateStock('add')" style="background: #4CAF50; color: white;">Приход</button>
-        <button onclick="updateStock('remove')" style="background: #f44336; color: white;">Расход</button>
+        <h3>Ячейка: <span id="cellAddress" style="color: #2196F3;"></span></h3>
+        
+        <div id="itemsList" style="margin-bottom: 15px; background: #f9f9f9; padding: 10px; border-radius: 5px;">
+            <!-- Сюда будут выводиться товары -->
+        </div>
+
+        <div class="action-panel">
+            <h4>Действие</h4>
+            
+            <label>Выберите товар:</label>
+            <select id="skuSelect"></select>
+
+            <label>Количество:</label>
+            <input type="number" id="qtyInput" placeholder="Кол-во" value="1" min="1">
+            
+            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                <button onclick="updateStock('add')" class="btn-add">Приход</button>
+                <button onclick="updateStock('remove')" class="btn-remove">Расход</button>
+                <button onclick="showMovePanel()" class="btn-move">Переместить</button>
+            </div>
+
+            <!-- Панель перемещения -->
+            <div id="movePanel" class="hidden" style="margin-top: 15px; background: #fff3e0; padding: 10px; border-radius: 5px;">
+                <label>Куда переместить? (Отсканируйте или введите адрес):</label>
+                <input type="text" id="targetAddress" placeholder="Адрес ячейки (напр. A1-2-1)">
+                <button onclick="confirmMove()" class="btn-confirm">Подтвердить перемещение</button>
+            </div>
+        </div>
     </div>
 
     <script>
-        // !!! ВСТАВЬТЕ СЮДА URL ВАШЕГО ВЕБ-ПРИЛОЖЕНИЯ ИЗ ШАГА 2 !!!
+        // !!! ВСТАВЬТЕ СЮДА ВАШ URL ИЗ APPS SCRIPT (заканчивается на /exec) !!!
         const API_URL = 'https://script.google.com/macros/s/AKfycby9aASGBY0RBH3VZQ9K2f7Cz32MUfU2ZxIasxTus-xl5IduMRc9pkWdJiPpORpdF8yx/exec';
         
         let currentAddress = '';
+        let currentItems = []; // Храним список товаров текущей ячейки
 
         // Инициализация сканера
         function onScanSuccess(decodedText, decodedResult) {
-            // decodedText - это наш адрес (например, A1-1-1)
             currentAddress = decodedText.trim();
             document.getElementById('cellAddress').innerText = currentAddress;
+            
+            // Сбрасываем панель перемещения
+            document.getElementById('movePanel').classList.add('hidden');
             
             // Запрашиваем данные с бэкенда
             fetch(`${API_URL}?action=get&address=${currentAddress}`)
                 .then(response => response.json())
                 .then(data => {
-                    let html = '';
+                    currentItems = data; // Сохраняем данные
+                    const listDiv = document.getElementById('itemsList');
+                    const select = document.getElementById('skuSelect');
+                    
+                    listDiv.innerHTML = '';
+                    select.innerHTML = '';
+
                     if (data.length === 0) {
-                        html = '<p>Ячейка пуста.</p>';
+                        listDiv.innerHTML = '<p>Ячейка пуста.</p>';
+                        // Оставляем селект пустым, чтобы можно было сделать Приход
+                        const option = document.createElement('option');
+                        option.value = '';
+                        option.text = '-- Введите SKU вручную (новая позиция) --';
+                        select.appendChild(option);
+                        document.getElementById('skuSelect').insertAdjacentHTML('afterend', '<input type="text" id="manualSku" placeholder="Введите новый SKU" style="margin-top:5px;">');
                     } else {
+                        // Удаляем поле ручного ввода, если оно было
+                        const manualInput = document.getElementById('manualSku');
+                        if (manualInput) manualInput.remove();
+
+                        // Заполняем выпадающий список
                         data.forEach(item => {
-                            html += `<p><b>${item.name}</b> (SKU: ${item.sku}) — <b>${item.qty} шт.</b></p>`;
+                            const option = document.createElement('option');
+                            option.value = item.sku;
+                            option.text = `${item.sku} (${item.qty} шт.)`;
+                            select.appendChild(option);
+
+                            listDiv.innerHTML += `<div class="item-info"><b>${item.name}</b> (SKU: ${item.sku}) — <b>${item.qty} шт.</b></div>`;
                         });
                     }
-                    document.getElementById('itemsList').innerHTML = html;
+                    
                     document.getElementById('result').classList.remove('hidden');
                 })
                 .catch(err => alert('Ошибка: ' + err));
         }
 
-        // Обновление остатков
+        // Получить выбранный SKU (из списка или ручного ввода)
+        function getSelectedSku() {
+            const manualInput = document.getElementById('manualSku');
+            if (manualInput && manualInput.value) {
+                return manualInput.value.trim();
+            }
+            return document.getElementById('skuSelect').value;
+        }
+
+        // Обновление остатков (Приход/Расход)
         function updateStock(type) {
-            const sku = document.getElementById('skuInput').value;
-            const qty = document.getElementById('qtyInput').value;
+            const sku = getSelectedSku();
+            const qty = Number(document.getElementById('qtyInput').value);
             
-            if (!sku) return alert('Введите SKU');
+            if (!sku) return alert('Выберите или введите SKU');
             
-            fetch(`${API_URL}?action=update&address=${currentAddress}&sku=${sku}&qty=${qty}&type=${type}`)
+            fetch(`${API_URL}?action=update&address=${currentAddress}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=${type}`)
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
                         alert('Успешно!');
-                        // Перезапрашиваем данные, чтобы обновить экран
-                        onScanSuccess(currentAddress, null); 
+                        onScanSuccess(currentAddress, null); // Обновляем экран
                     } else {
                         alert('Ошибка: ' + data.error);
                     }
-                });
+                })
+                .catch(err => alert('Ошибка сети: ' + err));
+        }
+
+        // Показать панель перемещения
+        function showMovePanel() {
+            document.getElementById('movePanel').classList.remove('hidden');
+        }
+
+        // Подтвердить перемещение
+        function confirmMove() {
+            const target = document.getElementById('targetAddress').value.trim();
+            const sku = getSelectedSku();
+            const qty = Number(document.getElementById('qtyInput').value);
+
+            if (!target || !sku || !qty) return alert('Заполните все поля');
+
+            // 1. Списываем со старой ячейки
+            fetch(`${API_URL}?action=update&address=${currentAddress}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=remove`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        // 2. Добавляем в новую
+                        return fetch(`${API_URL}?action=update&address=${target}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=add`);
+                    } else {
+                        throw new Error('Не удалось списать со старой ячейки: ' + data.error);
+                    }
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('Перемещено успешно!');
+                        document.getElementById('movePanel').classList.add('hidden');
+                        onScanSuccess(currentAddress, null); // Обновляем экран
+                    } else {
+                        alert('Ошибка при добавлении: ' + data.error);
+                    }
+                })
+                .catch(err => alert('Ошибка: ' + err.message));
         }
 
         // Запуск камеры
