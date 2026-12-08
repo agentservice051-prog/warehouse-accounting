@@ -7,18 +7,17 @@
     <style>
         body { font-family: sans-serif; padding: 20px; text-align: center; background: #f4f4f9; }
         .result-box { margin-top: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; text-align: left; background: white; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
-        .hidden { display: none; }
+        .hidden { display: none !important; }
         input, select, button { padding: 10px; margin: 5px 0; font-size: 16px; width: 100%; box-sizing: border-box; border-radius: 5px; border: 1px solid #ccc; }
         button { cursor: pointer; font-weight: bold; border: none; color: white; }
         .btn-add { background: #4CAF50; }
         .btn-remove { background: #f44336; }
         .btn-move { background: #2196F3; }
         .btn-confirm { background: #FF9800; }
+        .btn-cancel { background: #9e9e9e; }
         .action-panel { margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee; }
         .item-info { font-size: 0.9em; color: #555; margin-bottom: 5px; }
-        #movePanel { background: #fff3e0; padding: 15px; border-radius: 5px; margin-top: 15px; }
         
-        /* Стиль для поля ввода сканера, чтобы было понятно, что сюда нужно сканировать */
         #scannerInput {
             font-size: 20px;
             border: 3px solid #2196F3;
@@ -26,21 +25,44 @@
             margin-bottom: 20px;
             background-color: #e3f2fd;
         }
+
+        /* Стили для модального окна перемещения */
+        #moveModal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        .modal-content h3 { margin-top: 0; }
+        #targetAddress {
+            font-size: 20px;
+            border: 3px solid #FF9800;
+            text-align: center;
+            background-color: #fff3e0;
+        }
     </style>
 </head>
 <body>
 
     <h2>Сканер ячеек</h2>
     
-    <!-- Это поле всегда должно быть в фокусе, сюда сканер будет "вводить" адрес -->
-    <input type="text" id="scannerInput" placeholder="Наведите и отсканируйте QR-код..." autofocus>
+    <input type="text" id="scannerInput" placeholder="Наведите и отсканируйте QR-код ячейки..." autofocus>
 
-    <!-- Блок с результатом (показывается после сканирования) -->
     <div id="result" class="result-box hidden">
         <h3>Ячейка: <span id="cellAddress" style="color: #2196F3;"></span></h3>
         
         <div id="itemsList" style="margin-bottom: 15px; background: #f9f9f9; padding: 10px; border-radius: 5px;">
-            <!-- Сюда будут выводиться товары -->
         </div>
 
         <div class="action-panel">
@@ -58,15 +80,28 @@
             <div style="display: flex; gap: 10px; margin-top: 10px;">
                 <button onclick="updateStock('add')" class="btn-add">Приход</button>
                 <button onclick="updateStock('remove')" class="btn-remove">Расход</button>
-                <button onclick="showMovePanel()" class="btn-move">Переместить</button>
+                <button onclick="showMoveModal()" class="btn-move">Переместить</button>
             </div>
+        </div>
+    </div>
 
-            <!-- Панель перемещения -->
-            <div id="movePanel" class="hidden">
-                <p style="font-weight: bold; text-align: center;">Куда переместить?</p>
-                <p style="text-align: center; font-size: 12px; color: #666;">Отсканируйте QR-код НАЗНАЧЕНИЯ (или введите вручную):</p>
-                <input type="text" id="targetAddress" placeholder="Адрес ячейки (напр. A1-2-1)">
-                <button onclick="confirmMove()" class="btn-confirm" style="margin-top: 10px;">Подтвердить перемещение</button>
+    <!-- МОДАЛЬНОЕ ОКНО ДЛЯ ПЕРЕМЕЩЕНИЯ -->
+    <div id="moveModal" class="hidden">
+        <div class="modal-content">
+            <h3 style="text-align: center;">Перемещение товара</h3>
+            <p style="text-align: center; font-size: 14px; color: #666;">
+                Товар: <b id="modalSkuName"></b><br>
+                Кол-во: <b id="modalQty"></b>
+            </p>
+            
+            <p style="font-weight: bold; text-align: center; margin-bottom: 5px;">Куда переместить?</p>
+            <p style="text-align: center; font-size: 12px; color: #666; margin-top: 0;">Отсканируйте QR-код НОВОЙ ячейки:</p>
+            
+            <input type="text" id="targetAddress" placeholder="Ожидание сканирования...">
+            
+            <div style="display: flex; gap: 10px; margin-top: 15px;">
+                <button onclick="closeMoveModal()" class="btn-cancel">Отмена</button>
+                <button onclick="confirmMove()" class="btn-confirm">Подтвердить</button>
             </div>
         </div>
     </div>
@@ -80,23 +115,21 @@
         let currentAddress = '';
         const scannerInput = document.getElementById('scannerInput');
         const resultDiv = document.getElementById('result');
+        const moveModal = document.getElementById('moveModal');
+        const targetAddressInput = document.getElementById('targetAddress');
+        
+        let scanBuffer = ''; 
 
-        // Функция, которая обрабатывает отсканированный код
-        function handleScanInput(scannedValue) {
-            const address = scannedValue.trim();
+        // Основная функция обработки отсканированного адреса
+        function processScannedAddress(address) {
             if (!address) return;
-
-            // Очищаем поле для следующего сканирования
-            scannerInput.value = '';
             
-            currentAddress = address;
+            currentAddress = address.trim();
+            scannerInput.value = ''; 
+            scanBuffer = ''; 
+            
             document.getElementById('cellAddress').innerText = currentAddress;
             
-            // Сбрасываем панели
-            document.getElementById('movePanel').classList.add('hidden');
-            document.getElementById('manualInputContainer').classList.add('hidden');
-            
-            // Запрос к вашему API для получения данных ячейки
             fetch(`${API_URL}?action=get&address=${encodeURIComponent(currentAddress)}`)
                 .then(response => response.json())
                 .then(data => {
@@ -122,38 +155,64 @@
                             listDiv.innerHTML += `<div class="item-info"><b>${item.name}</b> (SKU: ${item.sku}) — <b>${item.qty} шт.</b></div>`;
                         });
                     }
-                    
                     resultDiv.classList.remove('hidden');
                 })
-                .catch(err => alert('Ошибка: ' + err));
+                .catch(err => alert('Ошибка API: ' + err));
         }
 
-        // Слушаем нажатие клавиши Enter в главном поле ввода (сканер шлёт суффикс Enter)
-        scannerInput.addEventListener('keydown', (e) => {
+        // ГЛОБАЛЬНЫЙ ПЕРЕХВАТЧИК КЛАВИШ
+        document.addEventListener('keydown', function(e) {
+            // Если открыто модальное окно, мы направляем ввод в поле targetAddress
+            if (!moveModal.classList.contains('hidden')) {
+                // Если фокус не на поле ввода адреса назначения, ставим его туда
+                if (document.activeElement !== targetAddressInput) {
+                    targetAddressInput.focus();
+                }
+                // Если нажат Enter — не даем странице перезагрузиться, сканер сам вставит текст
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                }
+                // Выходим, чтобы основной обработчик не сработал
+                return; 
+            }
+
+            // Если пользователь сейчас взаимодействует с формой (select, input qty), не перехватываем
+            if (['SELECT', 'INPUT'].includes(document.activeElement.tagName) && document.activeElement !== scannerInput) {
+                // Исключение: если это поле manualSku, даем писать в него
+                if (document.activeElement.id === 'manualSku') return;
+                // Иначе, если нажат Enter, возвращаем фокус на сканер
+                if (e.key === 'Enter') {
+                    scannerInput.focus();
+                }
+                return;
+            }
+
+            // Обработка сканирования в основное поле
             if (e.key === 'Enter') {
-                e.preventDefault(); // Предотвращаем перезагрузку страницы
-                handleScanInput(scannerInput.value);
-                scannerInput.focus(); // Возвращаем фокус
+                e.preventDefault();
+                if (scanBuffer.length > 0) {
+                    processScannedAddress(scanBuffer);
+                    scannerInput.focus();
+                }
+            } else if (e.key.length === 1) { 
+                scanBuffer += e.key;
+                scannerInput.value = scanBuffer;
             }
         });
 
-        // Если поле ввода потеряло фокус (например, вы случайно тапнули по пустому месту),
-        // принудительно возвращаем его обратно, чтобы сканер всегда "печатал" сюда.
-        scannerInput.addEventListener('blur', () => {
-            setTimeout(() => {
-                scannerInput.focus();
-            }, 100);
+        // Возврат фокуса на сканер при клике по пустому месту (но не при клике на форму)
+        document.body.addEventListener('click', (e) => {
+            if (moveModal.classList.contains('hidden')) {
+                // Если кликнули не на поле ввода, не на селект и не на кнопку
+                if (!['INPUT', 'SELECT', 'BUTTON'].includes(e.target.tagName)) {
+                    scannerInput.focus();
+                }
+            }
         });
 
-        // При загрузке страницы сразу ставим фокус
-        window.onload = () => {
-            scannerInput.focus();
-        };
-
         // =====================================================================
-        // НИЖЕ ЛОГИКА ДЛЯ РАБОТЫ С ТОВАРАМИ (БЕЗ ИЗМЕНЕНИЙ)
+        // ЛОГИКА ТОВАРОВ
         // =====================================================================
-
         function getSelectedSku() {
             const manualContainer = document.getElementById('manualInputContainer');
             if (!manualContainer.classList.contains('hidden')) {
@@ -165,7 +224,6 @@
         function updateStock(type) {
             const sku = getSelectedSku();
             const qty = Number(document.getElementById('qtyInput').value);
-            
             if (!sku) return alert('Выберите или введите SKU');
             
             fetch(`${API_URL}?action=update&address=${encodeURIComponent(currentAddress)}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=${type}`)
@@ -173,7 +231,8 @@
                 .then(data => {
                     if (data.success) {
                         alert('Успешно!');
-                        handleScanInput(currentAddress); // Обновляем экран
+                        processScannedAddress(currentAddress); // Обновляем экран
+                        scannerInput.focus();
                     } else {
                         alert('Ошибка: ' + data.error);
                     }
@@ -181,27 +240,49 @@
                 .catch(err => alert('Ошибка сети: ' + err));
         }
 
-        function showMovePanel() {
-            document.getElementById('movePanel').classList.remove('hidden');
-            // Фокус оставляем на scannerInput, чтобы можно было отсканировать ячейку назначения
+        // --- ЛОГИКА МОДАЛЬНОГО ОКНА ПЕРЕМЕЩЕНИЯ ---
+
+        function showMoveModal() {
+            const sku = getSelectedSku();
+            const qty = Number(document.getElementById('qtyInput').value);
+            if (!sku) return alert('Сначала выберите товар');
+
+            // Запоминаем данные для перемещения в скрытые поля или переменные
+            document.getElementById('modalSkuName').innerText = sku;
+            document.getElementById('modalQty').innerText = qty;
+            
+            // Очищаем поле ввода новой ячейки
+            targetAddressInput.value = '';
+            targetAddressInput.style.border = "3px solid #FF9800";
+            
+            // Показываем модальное окно
+            moveModal.classList.remove('hidden');
+            
+            // Принудительно ставим фокус на поле ввода адреса назначения
+            targetAddressInput.focus();
+        }
+
+        function closeMoveModal() {
+            moveModal.classList.add('hidden');
+            scannerInput.focus(); // Возвращаем фокус на главный сканер
         }
 
         function confirmMove() {
-            // Берем адрес назначения из текстового поля. 
-            // Так как поле scannerInput всегда в фокусе, пользователь вводит его вручную или 
-            // сканирует в поле targetAddress (если кликнет по нему)
-            const target = document.getElementById('targetAddress').value.trim();
+            const target = targetAddressInput.value.trim();
             const sku = getSelectedSku();
             const qty = Number(document.getElementById('qtyInput').value);
 
-            if (!target || !sku || !qty) return alert('Заполните все поля (Адрес, Товар, Кол-во)');
+            if (!target) return alert('Отсканируйте ячейку назначения!');
+            if (!sku || !qty) return alert('Ошибка: не выбран товар или количество');
 
-            // 1. Списываем со старой ячейки
+            // Меняем цвет поля на зеленый, показывая, что идет обработка
+            targetAddressInput.style.border = "3px solid #4CAF50";
+            targetAddressInput.disabled = true;
+
             fetch(`${API_URL}?action=update&address=${encodeURIComponent(currentAddress)}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=remove`)
                 .then(res => res.json())
                 .then(data => {
                     if (data.success) {
-                        // 2. Добавляем в новую ячейку
                         return fetch(`${API_URL}?action=update&address=${encodeURIComponent(target)}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=add`);
                     } else {
                         throw new Error('Не удалось списать со старой ячейки: ' + data.error);
@@ -210,16 +291,22 @@
                 .then(res => res.json())
                 .then(data => {
                     if (data.success) {
-                        alert('Перемещено успешно!');
-                        document.getElementById('movePanel').classList.add('hidden');
-                        document.getElementById('targetAddress').value = "";
-                        handleScanInput(currentAddress); // Обновляем экран
+                        alert(`Успешно перемещено в ${target}!`);
+                        closeMoveModal();
+                        processScannedAddress(currentAddress); // Обновляем экран
                     } else {
                         alert('Ошибка при добавлении: ' + data.error);
                     }
                 })
-                .catch(err => alert('Ошибка: ' + err.message));
+                .catch(err => alert('Ошибка: ' + err.message))
+                .finally(() => {
+                    targetAddressInput.disabled = false;
+                    targetAddressInput.style.border = "3px solid #FF9800";
+                });
         }
+
+        // При загрузке страницы сразу ставим фокус
+        window.onload = () => scannerInput.focus();
     </script>
 </body>
 </html>
