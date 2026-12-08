@@ -3,11 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Складской учёт</title>
-    <script src="https://unpkg.com/html5-qrcode"></script>
+    <title>Складской учёт (сканер)</title>
     <style>
         body { font-family: sans-serif; padding: 20px; text-align: center; background: #f4f4f9; }
-        #reader, #reader-move { width: 100%; max-width: 400px; margin: 0 auto; border-radius: 10px; overflow: hidden; }
         .result-box { margin-top: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; text-align: left; background: white; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
         .hidden { display: none; }
         input, select, button { padding: 10px; margin: 5px 0; font-size: 16px; width: 100%; box-sizing: border-box; border-radius: 5px; border: 1px solid #ccc; }
@@ -19,16 +17,23 @@
         .action-panel { margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee; }
         .item-info { font-size: 0.9em; color: #555; margin-bottom: 5px; }
         #movePanel { background: #fff3e0; padding: 15px; border-radius: 5px; margin-top: 15px; }
+        /* Стиль для поля ввода сканера, чтобы было понятно, что сюда нужно сканировать */
+        #scannerInput {
+            font-size: 20px;
+            border: 3px solid #2196F3;
+            text-align: center;
+            margin-bottom: 20px;
+        }
     </style>
 </head>
 <body>
 
     <h2>Сканер ячеек</h2>
     
-    <!-- Основной сканер -->
-    <div id="reader"></div>
+    <!-- Это поле всегда должно быть в фокусе, сюда сканер будет "вводить" адрес -->
+    <input type="text" id="scannerInput" placeholder="Наведите и отсканируйте QR-код ячейки..." autofocus>
 
-    <!-- Блок с результатом -->
+    <!-- Блок с результатом (показывается после сканирования) -->
     <div id="result" class="result-box hidden">
         <h3>Ячейка: <span id="cellAddress" style="color: #2196F3;"></span></h3>
         
@@ -54,14 +59,10 @@
                 <button onclick="showMovePanel()" class="btn-move">Переместить</button>
             </div>
 
-            <!-- Панель перемещения со своим сканером -->
+            <!-- Панель перемещения -->
             <div id="movePanel" class="hidden">
                 <p style="font-weight: bold; text-align: center;">Куда переместить?</p>
-                
-                <!-- Сканер для перемещения -->
-                <div id="reader-move"></div>
-                <p style="text-align: center; font-size: 12px; color: #666; margin: 5px 0;">Или введите адрес вручную:</p>
-
+                <p style="text-align: center; font-size: 12px; color: #666;">Отсканируйте QR-код ячейки НАЗНАЧЕНИЯ (или введите вручную):</p>
                 <input type="text" id="targetAddress" placeholder="Адрес ячейки (напр. A1-2-1)">
                 <button onclick="confirmMove()" class="btn-confirm" style="margin-top: 10px;">Подтвердить перемещение</button>
             </div>
@@ -73,26 +74,32 @@
         const API_URL = 'https://script.google.com/macros/s/AKfycby9aASGBY0RBH3VZQ9K2f7Cz32MUfU2ZxIasxTus-xl5IduMRc9pkWdJiPpORpdF8yx/exec';
         
         let currentAddress = '';
-        let mainScanner = null;
-        let moveScanner = null;
 
-        // Инициализация основного сканера
-        function initMainScanner() {
-            mainScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
-            mainScanner.render(onScanSuccess);
-        }
+        // Получаем ссылки на элементы
+        const scannerInput = document.getElementById('scannerInput');
+        const resultDiv = document.getElementById('result');
 
-        // Обработка сканирования основной ячейки
-        function onScanSuccess(decodedText, decodedResult) {
-            currentAddress = decodedText.trim();
+        // Основная функция: обрабатывает то, что "ввёл" сканер
+        function handleScanInput(scannedValue) {
+            const address = scannedValue.trim();
+            if (!address) return;
+
+            // Очищаем поле ввода для следующего сканирования
+            scannerInput.value = '';
+
+            // Если мы находимся в режиме перемещения и сканируем в поле targetAddress, обрабатываем отдельно
+            // (этот случай обрабатывается через onchange поля targetAddress ниже)
+
+            // Иначе это сканирование основной ячейки
+            currentAddress = address;
             document.getElementById('cellAddress').innerText = currentAddress;
             
             // Сбрасываем панели
             document.getElementById('movePanel').classList.add('hidden');
             document.getElementById('manualInputContainer').classList.add('hidden');
             
-            // Запрашиваем данные с бэкенда
-            fetch(`${API_URL}?action=get&address=${currentAddress}`)
+            // Запрашиваем данные с бэкенда (точно так же, как раньше)
+            fetch(`${API_URL}?action=get&address=${encodeURIComponent(currentAddress)}`)
                 .then(response => response.json())
                 .then(data => {
                     const listDiv = document.getElementById('itemsList');
@@ -103,7 +110,6 @@
 
                     if (data.length === 0) {
                         listDiv.innerHTML = '<p>Ячейка пуста.</p>';
-                        // Показываем поле для ручного ввода нового SKU
                         document.getElementById('manualInputContainer').classList.remove('hidden');
                         const option = document.createElement('option');
                         option.value = '';
@@ -119,12 +125,30 @@
                         });
                     }
                     
-                    document.getElementById('result').classList.remove('hidden');
+                    resultDiv.classList.remove('hidden');
                 })
                 .catch(err => alert('Ошибка: ' + err));
         }
 
-        // Получить выбранный SKU
+        // Слушаем событие 'change' (изменение значения) в поле scannerInput.
+        // Когда сканер с суффиксом Enter "вводит" данные и нажимает Enter, поле теряет фокус и генерируется это событие.
+        scannerInput.addEventListener('change', (e) => {
+            handleScanInput(e.target.value);
+            // Снова ставим фокус на поле для следующего сканирования
+            scannerInput.focus();
+        });
+
+        // На случай, если сканер не добавил Enter, можно также слушать нажатие клавиши Enter вручную
+        scannerInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault(); // Предотвращаем стандартное поведение (если нужно)
+                handleScanInput(scannerInput.value);
+                scannerInput.focus();
+            }
+        });
+
+        // --- Ниже логика для работы с товарами (почти без изменений) ---
+
         function getSelectedSku() {
             const manualContainer = document.getElementById('manualInputContainer');
             if (!manualContainer.classList.contains('hidden')) {
@@ -133,19 +157,19 @@
             return document.getElementById('skuSelect').value;
         }
 
-        // Обновление остатков (Приход/Расход)
         function updateStock(type) {
             const sku = getSelectedSku();
             const qty = Number(document.getElementById('qtyInput').value);
             
             if (!sku) return alert('Выберите или введите SKU');
             
-            fetch(`${API_URL}?action=update&address=${currentAddress}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=${type}`)
+            fetch(`${API_URL}?action=update&address=${encodeURIComponent(currentAddress)}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=${type}`)
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
                         alert('Успешно!');
-                        onScanSuccess(currentAddress, null); // Обновляем экран
+                        // Обновляем данные на экране, имитируя повторное сканирование текущего адреса
+                        handleScanInput(currentAddress);
                     } else {
                         alert('Ошибка: ' + data.error);
                     }
@@ -153,25 +177,21 @@
                 .catch(err => alert('Ошибка сети: ' + err));
         }
 
-        // Показать панель перемещения и запустить второй сканер
         function showMovePanel() {
             document.getElementById('movePanel').classList.remove('hidden');
-            
-            // Если сканер еще не создан, создаем его
-            if (!moveScanner) {
-                moveScanner = new Html5QrcodeScanner("reader-move", { fps: 10, qrbox: 200 });
-                moveScanner.render(onMoveScanSuccess);
+            // Фокусируемся на поле ввода адреса назначения
+            document.getElementById('targetAddress').focus();
+        }
+
+        // Логика для поля targetAddress: когда сканер "вводит" туда адрес и нажимает Enter
+        document.getElementById('targetAddress').addEventListener('change', (e) => {
+            const target = e.target.value.trim();
+            if (target) {
+                // Можно добавить визуальную индикацию, что адрес считан
+                e.target.style.border = "2px solid #4CAF50";
             }
-        }
+        });
 
-        // Обработка сканирования ячейки НАЗНАЧЕНИЯ
-        function onMoveScanSuccess(decodedText, decodedResult) {
-            document.getElementById('targetAddress').value = decodedText.trim();
-            // Визуальный сигнал, что адрес считан
-            document.getElementById('targetAddress').style.border = "2px solid #4CAF50";
-        }
-
-        // Подтвердить перемещение
         function confirmMove() {
             const target = document.getElementById('targetAddress').value.trim();
             const sku = getSelectedSku();
@@ -179,13 +199,11 @@
 
             if (!target || !sku || !qty) return alert('Заполните все поля (Адрес, Товар, Кол-во)');
 
-            // 1. Списываем со старой ячейки
-            fetch(`${API_URL}?action=update&address=${currentAddress}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=remove`)
+            fetch(`${API_URL}?action=update&address=${encodeURIComponent(currentAddress)}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=remove`)
                 .then(res => res.json())
                 .then(data => {
                     if (data.success) {
-                        // 2. Добавляем в новую
-                        return fetch(`${API_URL}?action=update&address=${target}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=add`);
+                        return fetch(`${API_URL}?action=update&address=${encodeURIComponent(target)}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=add`);
                     } else {
                         throw new Error('Не удалось списать со старой ячейки: ' + data.error);
                     }
@@ -197,7 +215,8 @@
                         document.getElementById('movePanel').classList.add('hidden');
                         document.getElementById('targetAddress').style.border = "1px solid #ccc";
                         document.getElementById('targetAddress').value = "";
-                        onScanSuccess(currentAddress, null); // Обновляем экран
+                        // Обновляем экран
+                        handleScanInput(currentAddress);
                     } else {
                         alert('Ошибка при добавлении: ' + data.error);
                     }
@@ -205,8 +224,17 @@
                 .catch(err => alert('Ошибка: ' + err.message));
         }
 
-        // Запуск основного сканера при загрузке
-        window.onload = initMainScanner;
+        // При загрузке страницы ставим фокус в поле ввода сканера
+        window.onload = () => {
+            scannerInput.focus();
+            // Добавляем обработчик клика на странице, чтобы вернуть фокус в поле, если он потерялся
+            document.body.addEventListener('click', () => {
+                // Если фокус не на других полях ввода (кроме targetAddress и manualSku), возвращаем его на scannerInput
+                if (document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT') {
+                     scannerInput.focus();
+                }
+            });
+        };
     </script>
 </body>
 </html>
