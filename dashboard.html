@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Дашборд Склада</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --panel-bg: #ffffff;
+            --text-main: #2c3e50;
+            --text-muted: #7f8c8d;
+            --primary: #2980b9;
+            --success: #27ae60;
+            --danger: #c0392b;
+            --border: #e0e6ed;
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        
+        body { background-color: var(--bg-color); color: var(--text-main); padding: 20px; }
+        
+        .container { max-width: 1000px; margin: 0 auto; }
+        
+        /* Шапка */
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        h1 { font-size: 24px; color: var(--text-main); }
+        .btn-terminal { background: var(--primary); color: white; padding: 10px 15px; border-radius: 6px; text-decoration: none; font-weight: bold; }
+        
+        /* Вкладки */
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid var(--border); padding-bottom: 10px; overflow-x: auto; }
+        .tab-btn { background: none; border: none; padding: 10px 20px; font-size: 16px; font-weight: bold; color: var(--text-muted); cursor: pointer; border-radius: 6px; transition: all 0.3s; white-space: nowrap; }
+        .tab-btn.active { background: var(--primary); color: white; }
+        .tab-btn:hover:not(.active) { background: #e0e6ed; }
+        
+        /* Контент вкладок */
+        .tab-content { display: none; animation: fadeIn 0.3s; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Панели */
+        .panel { background: var(--panel-bg); border-radius: 8px; padding: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .panel h3 { margin-bottom: 15px; color: var(--primary); border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+
+        /* Формы */
+        .form-row { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+        .form-row input { flex: 1; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 15px; min-width: 150px; }
+        .form-row button { padding: 10px 20px; background: var(--success); color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        
+        /* Таблицы */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--border); }
+        th { background: #f8f9fa; font-weight: bold; color: var(--text-muted); }
+        tr:hover { background: #f8f9fa; }
+        
+        .badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; color: white; }
+        .badge-in { background: var(--success); }
+        .badge-out { background: var(--danger); }
+
+        /* Сетка для поиска */
+        .search-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        
+        /* Адаптив */
+        @media (max-width: 768px) {
+            .tabs { flex-direction: column; }
+            .tab-btn { text-align: left; }
+            .form-row { flex-direction: column; }
+            .form-row input, .form-row button { width: 100%; }
+        }
+
+        /* Спиннер загрузки */
+        .loader { border: 3px solid #f3f3f3; border-top: 3px solid var(--primary); border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; display: inline-block; vertical-align: middle; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Управление складом</h1>
+        <a href="index.html" class="btn-terminal">К сканеру</a>
+    </header>
+
+    <!-- ВКЛАДКИ -->
+    <div class="tabs">
+        <button class="tab-btn active" onclick="openTab('tab-nom')">Номенклатура</button>
+        <button class="tab-btn" onclick="openTab('tab-topo')">Топология адресов</button>
+        <button class="tab-btn" onclick="openTab('tab-history')">История движения</button>
+    </div>
+
+    <!-- ВКЛАДКА: НОМЕНКЛАТУРА -->
+    <div id="tab-nom" class="tab-content active">
+        <div class="panel">
+            <h3>Добавить / Изменить артикул</h3>
+            <div class="form-row">
+                <input type="text" id="nom_sku" placeholder="Артикул (SKU)" autocomplete="off">
+                <input type="text" id="nom_name" placeholder="Название (опционально)" autocomplete="off">
+                <button onclick="saveNomenclature()">Сохранить</button>
+            </div>
+        </div>
+        <div class="panel">
+            <h3>Список артикулов</h3>
+            <input type="text" id="nom_search" placeholder="Поиск по SKU или названию..." oninput="filterNomenclature()" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid var(--border); border-radius: 6px;">
+            <div id="nom_list_loader" style="display: none;"><span class="loader"></span> Загрузка...</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Артикул (SKU)</th>
+                        <th>Название</th>
+                    </tr>
+                </thead>
+                <tbody id="nom_table_body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ВКЛАДКА: ТОПОЛОГИЯ -->
+    <div id="tab-topo" class="tab-content">
+        <div class="panel">
+            <h3>Поиск по артикулу</h3>
+            <div class="form-row">
+                <input type="text" id="topo_find_sku" placeholder="Введите артикул, чтобы узнать, где он лежит..." autocomplete="off">
+                <button onclick="findSkuLocation()" style="background: var(--primary);">Найти</button>
+            </div>
+            <div id="topo_find_result" style="margin-top: 15px;"></div>
+        </div>
+        <div class="panel">
+            <h3>Топология склада (все занятые ячейки)</h3>
+            <div id="topo_loader" style="display: none;"><span class="loader"></span> Загрузка...</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Адрес ячейки</th>
+                        <th>Артикул</th>
+                        <th>Название</th>
+                        <th>Количество</th>
+                    </tr>
+                </thead>
+                <tbody id="topo_table_body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ВКЛАДКА: ИСТОРИЯ -->
+    <div id="tab-history" class="tab-content">
+        <div class="panel">
+            <h3>История движения артикула</h3>
+            <div class="form-row">
+                <input type="text" id="hist_sku" placeholder="Введите артикул для просмотра истории..." autocomplete="off">
+                <button onclick="loadHistory()" style="background: var(--primary);">Показать историю</button>
+            </div>
+            <div id="hist_loader" style="display: none; margin-top: 15px;"><span class="loader"></span> Поиск...</div>
+            <table style="margin-top: 15px; display: none;" id="hist_table">
+                <thead>
+                    <tr>
+                        <th>Дата и время</th>
+                        <th>Ячейка</th>
+                        <th>Операция</th>
+                        <th>Количество</th>
+                    </tr>
+                </thead>
+                <tbody id="hist_table_body"></tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycby9aASGBY0RBH3VZQ9K2f7Cz32MUfU2ZxIasxTus-xl5IduMRc9pkWdJiPpORpdF8yx/exec'; // !!! ВСТАВЬТЕ ВАШ URL !!!
+    
+    let allNomenclature = []; // Кеш номенклатуры
+    let allTopology = [];     // Кеш топологии
+
+    // =====================================================================
+    // ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК
+    // =====================================================================
+    function openTab(tabId) {
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+        
+        event.target.classList.add('active');
+        document.getElementById(tabId).classList.add('active');
+
+        // Загружаем данные при первом открытии вкладки
+        if (tabId === 'tab-nom' && allNomenclature.length === 0) loadDashboardNomenclature();
+        if (tabId === 'tab-topo' && allTopology.length === 0) loadTopology();
+    }
+
+    // =====================================================================
+    // 1. ВКЛАДКА: НОМЕНКЛАТУРА
+    // =====================================================================
+    function loadDashboardNomenclature() {
+        document.getElementById('nom_list_loader').style.display = 'block';
+        fetch(`${API_URL}?action=dash_getNomenclature`)
+            .then(res => res.json())
+            .then(data => {
+                allNomenclature = data;
+                renderNomenclatureTable(allNomenclature);
+                document.getElementById('nom_list_loader').style.display = 'none';
+            })
+            .catch(err => console.error('Ошибка загрузки номенклатуры', err));
+    }
+
+    function renderNomenclatureTable(items) {
+        const tbody = document.getElementById('nom_table_body');
+        tbody.innerHTML = '';
+        if (items.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="2" style="text-align: center; color: #999;">Нет данных</td></tr>';
+            return;
+        }
+        items.forEach(item => {
+            tbody.innerHTML += `<tr><td><b>${item.sku}</b></td><td>${item.name || '<span style="color: #ccc;">—</span>'}</td></tr>`;
+        });
+    }
+
+    function filterNomenclature() {
+        const query = document.getElementById('nom_search').value.trim().toLowerCase();
+        const filtered = allNomenclature.filter(item => 
+            item.sku.toLowerCase().includes(query) || 
+            (item.name && item.name.toLowerCase().includes(query))
+        );
+        renderNomenclatureTable(filtered);
+    }
+
+    function saveNomenclature() {
+        const sku = document.getElementById('nom_sku').value.trim();
+        const name = document.getElementById('nom_name').value.trim();
+        if (!sku) return alert('Введите SKU!');
+
+        fetch(`${API_URL}?action=dash_addNomenclature&sku=${encodeURIComponent(sku)}&name=${encodeURIComponent(name)}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Сохранено!');
+                    document.getElementById('nom_sku').value = '';
+                    document.getElementById('nom_name').value = '';
+                    loadDashboardNomenclature(); // Перезагружаем список
+                } else {
+                    alert('Ошибка сохранения');
+                }
+            });
+    }
+
+    // =====================================================================
+    // 2. ВКЛАДКА: ТОПОЛОГИЯ
+    // =====================================================================
+    function loadTopology() {
+        document.getElementById('topo_loader').style.display = 'block';
+        fetch(`${API_URL}?action=dash_getTopology`)
+            .then(res => res.json())
+            .then(data => {
+                allTopology = data;
+                renderTopologyTable(allTopology);
+                document.getElementById('topo_loader').style.display = 'none';
+            })
+            .catch(err => console.error('Ошибка загрузки топологии', err));
+    }
+
+    function renderTopologyTable(items) {
+        const tbody = document.getElementById('topo_table_body');
+        tbody.innerHTML = '';
+        if (items.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #999;">Склад пуст</td></tr>';
+            return;
+        }
+        items.forEach(item => {
+            tbody.innerHTML += `
+                <tr>
+                    <td style="font-weight: bold; color: var(--primary);">${item.address}</td>
+                    <td><b>${item.sku}</b></td>
+                    <td>${item.name || '—'}</td>
+                    <td style="font-weight: bold; color: var(--success);">${item.qty} шт.</td>
+                </tr>
+            `;
+        });
+    }
+
+    function findSkuLocation() {
+        const sku = document.getElementById('topo_find_sku').value.trim();
+        const resultDiv = document.getElementById('topo_find_result');
+        if (!sku) return;
+
+        resultDiv.innerHTML = '<span class="loader"></span> Поиск...';
+
+        fetch(`${API_URL}?action=dash_findSku&sku=${encodeURIComponent(sku)}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.length === 0) {
+                    resultDiv.innerHTML = '<p style="color: var(--danger); font-weight: bold;">Артикул не найден ни в одной ячейке.</p>';
+                    return;
+                }
+                let html = `<p style="margin-bottom: 10px;">Найдено в <b>${data.length}</b> ячейках:</p>`;
+                html += `<table style="margin-top: 0;"><thead><tr><th>Адрес ячейки</th><th>Количество</th></tr></thead><tbody>`;
+                data.forEach(item => {
+                    html += `<tr><td style="font-weight: bold; color: var(--primary);">${item.address}</td><td style="font-weight: bold; color: var(--success);">${item.qty} шт.</td></tr>`;
+                });
+                html += `</tbody></table>`;
+                resultDiv.innerHTML = html;
+            });
+    }
+
+    // =====================================================================
+    // 3. ВКЛАДКА: ИСТОРИЯ
+    // =====================================================================
+    function loadHistory() {
+        const sku = document.getElementById('hist_sku').value.trim();
+        if (!sku) return;
+
+        document.getElementById('hist_loader').style.display = 'block';
+        document.getElementById('hist_table').style.display = 'none';
+
+        fetch(`${API_URL}?action=dash_getHistory&sku=${encodeURIComponent(sku)}`)
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('hist_loader').style.display = 'none';
+                const tbody = document.getElementById('hist_table_body');
+                tbody.innerHTML = '';
+                
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #999;">История пуста</td></tr>';
+                } else {
+                    data.forEach(item => {
+                        let typeText = item.type === 'add' ? 'Приход / Перемещение (вход)' : 'Расход / Перемещение (выход)';
+                        let badgeClass = item.type === 'add' ? 'badge-in' : 'badge-out';
+                        tbody.innerHTML += `
+                            <tr>
+                                <td>${item.date}</td>
+                                <td style="font-weight: bold;">${item.address}</td>
+                                <td><span class="badge ${badgeClass}">${typeText}</span></td>
+                                <td style="font-weight: bold;">${item.qty} шт.</td>
+                            </tr>
+                        `;
+                    });
+                }
+                document.getElementById('hist_table').style.display = 'table';
+            });
+    }
+
+    // Загрузка при старте
+    window.onload = () => {
+        loadDashboardNomenclature(); // Предзагрузка
+    };
+</script>
+</body>
+</html>
