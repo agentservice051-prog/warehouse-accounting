@@ -27,7 +27,9 @@
 
         /* Формы */
         input, button { padding: 12px; margin: 5px 0; font-size: 16px; width: 100%; box-sizing: border-box; border-radius: 5px; border: 1px solid #bdc3c7; }
-        button { cursor: pointer; font-weight: bold; border: none; color: white; }
+        button { cursor: pointer; font-weight: bold; border: none; color: white; transition: background 0.3s; }
+        button:disabled { background: #95a5a6 !important; cursor: not-allowed; }
+        
         .hidden { display: none !important; }
         .operation-box { background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
         
@@ -98,7 +100,7 @@
             <input type="hidden" id="rec_selectedSku" value="">
             <label>Количество:</label>
             <input type="number" id="rec_qty" placeholder="Кол-во" min="1">
-            <button class="btn-green" onclick="doReceive()">Принять на склад</button>
+            <button class="btn-green" id="btnReceive" onclick="doReceive()">Принять на склад</button>
         </div>
     </div>
 
@@ -196,6 +198,23 @@
     }
 
     // =====================================================================
+    // БЛОКИРОВКА КНОПОК (Защита от двойного нажатия)
+    // =====================================================================
+    function lockButton(btnId, defaultText) {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        btn.disabled = true;
+        btn.innerText = 'Ждите...';
+    }
+
+    function unlockButton(btnId, defaultText) {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        btn.disabled = false;
+        btn.innerText = defaultText;
+    }
+
+    // =====================================================================
     // СБРОС ЭКРАНА ПРИ ПЕРЕХОДЕ
     // =====================================================================
     function resetScreen(screenId) {
@@ -234,7 +253,6 @@
     // НАВИГАЦИЯ
     // =====================================================================
     function switchScreen(screenId, title) {
-        // Сначала сбрасываем состояние целевого экрана
         resetScreen(screenId);
 
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -252,7 +270,6 @@
     }
 
     function showMainMenu() {
-        // При выходе в меню также сбрасываем текущий экран, чтобы при возврате было пусто
         if (activeScannerId === 'rec_scanner') resetScreen('screen-receive');
         else if (activeScannerId === 'ship_scanner') resetScreen('screen-shipment');
         else if (activeScannerId === 'mov_scanner') resetScreen('screen-move');
@@ -343,6 +360,9 @@
         if (!sku) return showToast('Выберите артикул!', 'error');
         if (!qty || qty <= 0) return showToast('Введите количество!', 'error');
 
+        // Блокируем кнопку
+        lockButton('btnReceive', 'Принять на склад');
+
         fetch(`${API_URL}?action=update&address=${encodeURIComponent(address)}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=add`)
             .then(res => res.json())
             .then(data => {
@@ -351,7 +371,14 @@
                     document.getElementById('rec_qty').value = '';
                     document.getElementById('rec_skuSearch').value = '';
                     document.getElementById('rec_selectedSku').value = '';
-                } else { showToast('Ошибка: ' + data.error, 'error'); }
+                } else { 
+                    showToast('Ошибка: ' + data.error, 'error'); 
+                }
+            })
+            .catch(err => showToast('Ошибка сети: ' + err, 'error'))
+            .finally(() => {
+                // Разблокируем кнопку в любом случае (успех или ошибка)
+                unlockButton('btnReceive', 'Принять на склад');
             });
     }
 
@@ -426,8 +453,9 @@
     }
 
     async function confirmShipment() {
-        const btn = document.getElementById('btnConfirmShip');
-        btn.disabled = true; btn.innerText = 'Ждите...';
+        // Блокируем кнопку "Отгрузить" в модальном окне
+        lockButton('btnConfirmShip', 'Отгрузить');
+        
         const address = document.getElementById('ship_cellAddr').innerText;
         let successCount = 0;
 
@@ -455,7 +483,7 @@
             showToast(error.message, 'error');
             loadItemsForShipment(address);
         } finally {
-            btn.disabled = false; btn.innerText = 'Отгрузить';
+            unlockButton('btnConfirmShip', 'Отгрузить');
         }
     }
 
@@ -542,8 +570,8 @@
         const target = document.getElementById('modalTargetAddress').value.trim();
         if (!target) return showToast('Отсканируйте ячейку назначения!', 'error');
 
-        const btn = document.getElementById('btnConfirmMove');
-        btn.disabled = true; btn.innerText = 'Ждите...';
+        // Блокируем кнопку "Подтвердить"
+        lockButton('btnConfirmMove', 'Подтвердить');
         let successCount = 0;
 
         try {
@@ -574,7 +602,7 @@
             showToast(error.message, 'error');
             loadItemsForMove(moveSourceAddress);
         } finally {
-            btn.disabled = false; btn.innerText = 'Подтвердить';
+            unlockButton('btnConfirmMove', 'Подтвердить');
         }
     }
 
