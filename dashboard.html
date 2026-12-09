@@ -13,13 +13,12 @@
             --primary: #2980b9;
             --success: #27ae60;
             --danger: #c0392b;
+            --move: #8e44ad;
             --border: #e0e6ed;
         }
         
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        
         body { background-color: var(--bg-color); color: var(--text-main); padding: 20px; }
-        
         .container { max-width: 1000px; margin: 0 auto; }
         
         /* Шапка */
@@ -53,20 +52,11 @@
         th { background: #f8f9fa; font-weight: bold; color: var(--text-muted); }
         tr:hover { background: #f8f9fa; }
         
+        /* Бейджи операций */
         .badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; color: white; }
         .badge-in { background: var(--success); }
         .badge-out { background: var(--danger); }
-
-        /* Сетка для поиска */
-        .search-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
-        
-        /* Адаптив */
-        @media (max-width: 768px) {
-            .tabs { flex-direction: column; }
-            .tab-btn { text-align: left; }
-            .form-row { flex-direction: column; }
-            .form-row input, .form-row button { width: 100%; }
-        }
+        .badge-move { background: var(--move); }
 
         /* Спиннер загрузки */
         .loader { border: 3px solid #f3f3f3; border-top: 3px solid var(--primary); border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; display: inline-block; vertical-align: middle; }
@@ -150,12 +140,13 @@
                 <button onclick="loadHistory()" style="background: var(--primary);">Показать историю</button>
             </div>
             <div id="hist_loader" style="display: none; margin-top: 15px;"><span class="loader"></span> Поиск...</div>
+            
             <table style="margin-top: 15px; display: none;" id="hist_table">
                 <thead>
                     <tr>
                         <th>Дата и время</th>
                         <th>Ячейка</th>
-                        <th>Операция</th>
+                        <th>Действие</th>
                         <th>Количество</th>
                     </tr>
                 </thead>
@@ -169,8 +160,8 @@
 <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycby9aASGBY0RBH3VZQ9K2f7Cz32MUfU2ZxIasxTus-xl5IduMRc9pkWdJiPpORpdF8yx/exec'; // !!! ВСТАВЬТЕ ВАШ URL !!!
     
-    let allNomenclature = []; // Кеш номенклатуры
-    let allTopology = [];     // Кеш топологии
+    let allNomenclature = []; 
+    let allTopology = [];     
 
     // =====================================================================
     // ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК
@@ -182,7 +173,6 @@
         event.target.classList.add('active');
         document.getElementById(tabId).classList.add('active');
 
-        // Загружаем данные при первом открытии вкладки
         if (tabId === 'tab-nom' && allNomenclature.length === 0) loadDashboardNomenclature();
         if (tabId === 'tab-topo' && allTopology.length === 0) loadTopology();
     }
@@ -235,7 +225,7 @@
                     alert('Сохранено!');
                     document.getElementById('nom_sku').value = '';
                     document.getElementById('nom_name').value = '';
-                    loadDashboardNomenclature(); // Перезагружаем список
+                    loadDashboardNomenclature(); 
                 } else {
                     alert('Ошибка сохранения');
                 }
@@ -321,13 +311,16 @@
                     tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #999;">История пуста</td></tr>';
                 } else {
                     data.forEach(item => {
-                        let typeText = item.type === 'add' ? 'Приход / Перемещение (вход)' : 'Расход / Перемещение (выход)';
-                        let badgeClass = item.type === 'add' ? 'badge-in' : 'badge-out';
+                        let badgeClass = '';
+                        if (item.action === 'Приёмка') badgeClass = 'badge-in';
+                        else if (item.action === 'Отгрузка') badgeClass = 'badge-out';
+                        else if (item.action === 'Перемещение') badgeClass = 'badge-move';
+
                         tbody.innerHTML += `
                             <tr>
                                 <td>${item.date}</td>
                                 <td style="font-weight: bold;">${item.address}</td>
-                                <td><span class="badge ${badgeClass}">${typeText}</span></td>
+                                <td><span class="badge ${badgeClass}">${item.action}</span></td>
                                 <td style="font-weight: bold;">${item.qty} шт.</td>
                             </tr>
                         `;
@@ -337,9 +330,8 @@
             });
     }
 
-    // Загрузка при старте
     window.onload = () => {
-        loadDashboardNomenclature(); // Предзагрузка
+        loadDashboardNomenclature(); 
     };
 </script>
 </body>
