@@ -13,7 +13,6 @@
         .header { background: #34495e; color: white; padding: 10px 15px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); position: sticky; top: 0; z-index: 100; min-height: 44px; }
         .header h2 { margin: 0; font-size: 18px; text-align: center; }
         
-        /* Компактная кнопка Назад */
         .back-btn { background: #e67e22; color: white; border: none; padding: 8px 12px; border-radius: 5px; font-size: 14px; font-weight: bold; cursor: pointer; display: none; position: absolute; left: 15px; width: auto; }
         
         .screen { display: none; padding: 15px; flex-grow: 1; }
@@ -48,7 +47,7 @@
         .sku-option:hover { background: #f0f0f0; }
 
         /* Модальное окно */
-        #moveModal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; justify-content: center; align-items: center; z-index: 1000; overflow-y: auto; }
+        #moveModal, #shipmentModal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; justify-content: center; align-items: center; z-index: 1000; overflow-y: auto; }
         .modal-content { background: white; padding: 20px; border-radius: 10px; width: 90%; max-width: 500px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); margin: 20px 0; }
         
         /* Строка товара в модальном окне */
@@ -59,7 +58,7 @@
         .btn-green { background: #27ae60; } .btn-red { background: #c0392b; }
         .btn-blue { background: #2980b9; } .btn-orange { background: #e67e22; }
 
-        /* КРАСИВЫЕ ВСПЛЫВАЮЩИЕ УВЕДОМЛЕНИЯ (Toast) */
+        /* Уведомления */
         #toastContainer { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 2000; display: flex; flex-direction: column; gap: 10px; width: 90%; max-width: 400px; pointer-events: none; }
         .toast { padding: 15px; border-radius: 8px; color: white; font-weight: bold; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.15); opacity: 0; transform: translateY(20px); transition: all 0.3s ease; }
         .toast.show { opacity: 1; transform: translateY(0); }
@@ -103,7 +102,7 @@
         </div>
     </div>
 
-    <!-- ОТГРУЗКА (Мультивыбор) -->
+    <!-- ОТГРУЗКА -->
     <div id="screen-shipment" class="screen">
         <input type="text" id="ship_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
         <div class="operation-box">
@@ -117,7 +116,7 @@
         </div>
     </div>
 
-    <!-- ПЕРЕМЕЩЕНИЕ (Мультивыбор) -->
+    <!-- ПЕРЕМЕЩЕНИЕ -->
     <div id="screen-move" class="screen">
         <input type="text" id="mov_scanner" class="scanner-input" placeholder="Отсканируйте ИСТОЧНИК..." autocomplete="off">
         <div class="operation-box">
@@ -160,12 +159,9 @@
     <div class="modal-content">
         <h3 style="text-align: center; margin-top: 0;">Перемещение</h3>
         <p style="text-align: center; font-size: 14px; color: #666; margin-bottom: 15px;">Укажите количество для каждой позиции:</p>
-        
         <div id="move_modalItemsList"></div>
-        
         <p style="font-weight: bold; margin-top: 20px; margin-bottom: 5px;">Куда переместить?</p>
         <input type="text" id="modalTargetAddress" placeholder="Жду сканирования..." autocomplete="off" style="border: 3px solid #e67e22;">
-        
         <div style="display: flex; gap: 10px; margin-top: 15px;">
             <button style="background: #95a5a6;" onclick="closeMoveModal()">Отмена</button>
             <button class="btn-orange" id="btnConfirmMove" onclick="confirmMove()">Подтвердить</button>
@@ -183,9 +179,8 @@
     let activeScannerId = 'rec_scanner';
     let moveSourceAddress = '';
     
-    // Массивы для хранения выбранных товаров
-    let selectedShipmentItems = []; // { sku, qty, maxQty }
-    let selectedMoveItems = [];     // { sku, qty, maxQty }
+    let selectedShipmentItems = [];
+    let selectedMoveItems = [];
 
     function showToast(message, type = 'success') {
         const container = document.getElementById('toastContainer');
@@ -201,9 +196,47 @@
     }
 
     // =====================================================================
+    // СБРОС ЭКРАНА ПРИ ПЕРЕХОДЕ
+    // =====================================================================
+    function resetScreen(screenId) {
+        if (screenId === 'screen-receive') {
+            document.getElementById('rec_cellAddr').innerText = 'Не выбрана';
+            document.getElementById('rec_cellAddr').dataset.address = '';
+            document.getElementById('rec_skuSearch').value = '';
+            document.getElementById('rec_selectedSku').value = '';
+            document.getElementById('rec_qty').value = '';
+            document.getElementById('rec_skuDropdown').classList.add('hidden');
+        } 
+        else if (screenId === 'screen-shipment') {
+            document.getElementById('ship_cellAddr').innerText = 'Не выбрана';
+            document.getElementById('ship_itemsList').innerHTML = '';
+            document.getElementById('ship_selectedCount').innerText = '0';
+            document.getElementById('ship_actionPanel').style.opacity = '0.5';
+            document.getElementById('ship_actionPanel').style.pointerEvents = 'none';
+            selectedShipmentItems = [];
+        } 
+        else if (screenId === 'screen-move') {
+            document.getElementById('mov_cellAddr').innerText = 'Не выбран';
+            document.getElementById('mov_itemsList').innerHTML = '';
+            document.getElementById('mov_selectedCount').innerText = '0';
+            document.getElementById('mov_actionPanel').style.opacity = '0.5';
+            document.getElementById('mov_actionPanel').style.pointerEvents = 'none';
+            selectedMoveItems = [];
+            moveSourceAddress = '';
+        } 
+        else if (screenId === 'screen-inventory') {
+            document.getElementById('inv_cellAddr').innerText = 'Не выбрана';
+            document.getElementById('inv_itemsList').innerHTML = '<p style="color: #666;">Нет данных...</p>';
+        }
+    }
+
+    // =====================================================================
     // НАВИГАЦИЯ
     // =====================================================================
     function switchScreen(screenId, title) {
+        // Сначала сбрасываем состояние целевого экрана
+        resetScreen(screenId);
+
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         document.getElementById(screenId).classList.add('active');
         document.getElementById('screenTitle').innerText = title;
@@ -214,12 +247,17 @@
         else if (screenId === 'screen-move') activeScannerId = 'mov_scanner';
         else if (screenId === 'screen-inventory') activeScannerId = 'inv_scanner';
 
-        // Возвращаем фокус на сканер без вызова клавиатуры
         document.getElementById(activeScannerId).focus();
         document.getElementById(activeScannerId).value = '';
     }
 
     function showMainMenu() {
+        // При выходе в меню также сбрасываем текущий экран, чтобы при возврате было пусто
+        if (activeScannerId === 'rec_scanner') resetScreen('screen-receive');
+        else if (activeScannerId === 'ship_scanner') resetScreen('screen-shipment');
+        else if (activeScannerId === 'mov_scanner') resetScreen('screen-move');
+        else if (activeScannerId === 'inv_scanner') resetScreen('screen-inventory');
+
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         document.getElementById('screen-menu').classList.add('active');
         document.getElementById('screenTitle').innerText = 'Склад';
@@ -290,7 +328,6 @@
                 document.getElementById('rec_skuSearch').value = item.sku;
                 document.getElementById('rec_selectedSku').value = item.sku;
                 dropdown.classList.add('hidden');
-                // Фокус не переводим, чтобы не открылась клавиатура
             };
             dropdown.appendChild(div);
         });
@@ -319,7 +356,7 @@
     }
 
     // =====================================================================
-    // ОТГРУЗКА (Мультивыбор)
+    // ОТГРУЗКА
     // =====================================================================
     function loadItemsForShipment(address) {
         const listDiv = document.getElementById('ship_itemsList');
@@ -343,26 +380,21 @@
                     card.innerHTML = `<div><div class="sku">${item.sku}</div></div><div class="qty">${item.qty} шт.</div>`;
                     
                     card.onclick = function() {
-                        // Переключаем выбор (чекбокс)
                         const index = selectedShipmentItems.findIndex(i => i.sku === item.sku);
                         if (index === -1) {
-                            // Добавляем к выбору
                             this.classList.add('selected');
-                            selectedShipmentItems.push({ sku: item.sku, maxQty: item.qty, qty: item.qty }); // По умолчанию ставим максимальное кол-во
+                            selectedShipmentItems.push({ sku: item.sku, maxQty: item.qty, qty: item.qty });
                         } else {
-                            // Убираем из выбора
                             this.classList.remove('selected');
                             selectedShipmentItems.splice(index, 1);
                         }
                         
-                        // Обновляем счетчик и панель
                         document.getElementById('ship_selectedCount').innerText = selectedShipmentItems.length;
                         if (selectedShipmentItems.length > 0) {
                             panel.style.opacity = '1'; panel.style.pointerEvents = 'auto';
                         } else {
                             panel.style.opacity = '0.5'; panel.style.pointerEvents = 'none';
                         }
-                        // НЕ ВЫЗЫВАЕМ .focus() ЗДЕСЬ, чтобы не открылась клавиатура
                     };
                     listDiv.appendChild(card);
                 });
@@ -408,7 +440,6 @@
                 if (!qty || qty <= 0) throw new Error(`Некорректное количество для ${item.sku}`);
                 if (qty > item.maxQty) throw new Error(`Для ${item.sku} указано больше, чем есть в ячейке`);
 
-                // Отправляем запрос на списание
                 const res = await fetch(`${API_URL}?action=update&address=${encodeURIComponent(address)}&sku=${encodeURIComponent(item.sku)}&qty=${qty}&type=remove`);
                 const data = await res.json();
                 
@@ -418,11 +449,10 @@
 
             showToast(`Отгружено ${successCount} позиций!`, 'success');
             closeShipmentModal();
-            loadItemsForShipment(address); // Обновляем список
+            loadItemsForShipment(address);
             
         } catch (error) {
             showToast(error.message, 'error');
-            // Если произошла ошибка, обновляем список, так как часть могла успеть списаться
             loadItemsForShipment(address);
         } finally {
             btn.disabled = false; btn.innerText = 'Отгрузить';
@@ -430,7 +460,7 @@
     }
 
     // =====================================================================
-    // ПЕРЕМЕЩЕНИЕ (Мультивыбор)
+    // ПЕРЕМЕЩЕНИЕ
     // =====================================================================
     function loadItemsForMove(address) {
         const listDiv = document.getElementById('mov_itemsList');
@@ -454,11 +484,10 @@
                     card.innerHTML = `<div><div class="sku">${item.sku}</div></div><div class="qty">${item.qty} шт.</div>`;
                     
                     card.onclick = function() {
-                        // Переключаем выбор
                         const index = selectedMoveItems.findIndex(i => i.sku === item.sku);
                         if (index === -1) {
                             this.classList.add('selected');
-                            selectedMoveItems.push({ sku: item.sku, maxQty: item.qty, qty: item.qty }); // По умолчанию все кол-во
+                            selectedMoveItems.push({ sku: item.sku, maxQty: item.qty, qty: item.qty });
                         } else {
                             this.classList.remove('selected');
                             selectedMoveItems.splice(index, 1);
@@ -470,7 +499,6 @@
                         } else {
                             panel.style.opacity = '0.5'; panel.style.pointerEvents = 'none';
                         }
-                        // НЕ ВЫЗЫВАЕМ .focus() ЗДЕСЬ
                     };
                     listDiv.appendChild(card);
                 });
@@ -506,7 +534,7 @@
     document.getElementById('modalTargetAddress').addEventListener('change', function() {
         if (this.value.trim()) {
             this.style.border = "3px solid #27ae60";
-            this.blur(); // Скрываем клавиатуру после ввода адреса
+            this.blur();
         }
     });
 
@@ -527,12 +555,10 @@
                 if (!qty || qty <= 0) throw new Error(`Некорректное количество для ${item.sku}`);
                 if (qty > item.maxQty) throw new Error(`Для ${item.sku} указано больше, чем есть в ячейке`);
 
-                // 1. Списываем из источника
                 const resRemove = await fetch(`${API_URL}?action=update&address=${encodeURIComponent(moveSourceAddress)}&sku=${encodeURIComponent(item.sku)}&qty=${qty}&type=remove`);
                 const dataRemove = await resRemove.json();
                 if (!dataRemove.success) throw new Error(`Ошибка списания ${item.sku}: ${dataRemove.error}`);
 
-                // 2. Добавляем в цель
                 const resAdd = await fetch(`${API_URL}?action=update&address=${encodeURIComponent(target)}&sku=${encodeURIComponent(item.sku)}&qty=${qty}&type=add`);
                 const dataAdd = await resAdd.json();
                 if (!dataAdd.success) throw new Error(`Ошибка добавления ${item.sku}: ${dataAdd.error}`);
@@ -542,11 +568,11 @@
 
             showToast(`Перемещено ${successCount} позиций в ${target}!`, 'success');
             closeMoveModal();
-            loadItemsForMove(moveSourceAddress); // Обновляем список
+            loadItemsForMove(moveSourceAddress);
             
         } catch (error) {
             showToast(error.message, 'error');
-            loadItemsForMove(moveSourceAddress); // Обновляем при ошибке
+            loadItemsForMove(moveSourceAddress);
         } finally {
             btn.disabled = false; btn.innerText = 'Подтвердить';
         }
