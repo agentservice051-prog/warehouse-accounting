@@ -68,6 +68,10 @@
         .topo-items { padding: 0; margin: 0; list-style: none; }
         .topo-item { display: flex; justify-content: space-between; padding: 10px 15px; border-bottom: 1px solid #f0f0f0; }
         .topo-item:last-child { border-bottom: none; }
+
+        /* Стиль для кнопки "Обновить" */
+        .btn-refresh { background: var(--primary); color: white; border: none; padding: 8px 16px; border-radius: 5px; font-weight: bold; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+        .btn-refresh:hover { background: #1f618d; }
     </style>
 </head>
 <body>
@@ -130,10 +134,12 @@
         </div>
         
         <div class="panel">
-            <h3>Топология склада (сгруппировано по ячейкам)</h3>
-            <div style="display: flex; justify-content: flex-end; margin-bottom: 10px;">
-                <button onclick="loadTopology(true)" style="background: var(--primary); padding: 8px 15px; border-radius: 5px;">🔄 Обновить</button>
-            </div>
+            <h3 style="display: flex; justify-content: space-between; align-items: center;">
+                Топология склада (сгруппировано по ячейкам)
+                <button class="btn-refresh" onclick="loadTopology(true)">
+                    <span style="font-size: 16px;">↻</span> Обновить
+                </button>
+            </h3>
             <div id="topo_loader" style="display: none;"><span class="loader"></span> Загрузка...</div>
             <div id="topo_grouped_list"></div>
         </div>
@@ -172,7 +178,7 @@
     let allTopology = [];     
 
     // =====================================================================
-    // ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК (сбрасываем кеш при переходе)
+    // ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК
     // =====================================================================
     function openTab(tabId) {
         document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
@@ -181,9 +187,9 @@
         event.target.classList.add('active');
         document.getElementById(tabId).classList.add('active');
 
-        // ВСЕГДА перезагружаем данные при входе на вкладку, чтобы данные были свежими
+        // ВСЕГДА перезагружаем данные при входе на вкладку с индикатором загрузки
         if (tabId === 'tab-nom') loadDashboardNomenclature();
-        if (tabId === 'tab-topo') loadTopology();
+        if (tabId === 'tab-topo') loadTopology(true); // true = принудительно показываем загрузку
     }
 
     // =====================================================================
@@ -191,6 +197,8 @@
     // =====================================================================
     function loadDashboardNomenclature() {
         document.getElementById('nom_list_loader').style.display = 'block';
+        document.getElementById('nom_table_body').innerHTML = ''; // Очищаем старую таблицу, чтобы был виден спиннер
+
         fetch(`${API_URL}?action=dash_getNomenclature`)
             .then(res => res.json())
             .then(data => {
@@ -198,7 +206,10 @@
                 renderNomenclatureTable(allNomenclature);
                 document.getElementById('nom_list_loader').style.display = 'none';
             })
-            .catch(err => console.error('Ошибка загрузки номенклатуры', err));
+            .catch(err => {
+                console.error('Ошибка загрузки номенклатуры', err);
+                document.getElementById('nom_list_loader').style.display = 'none';
+            });
     }
 
     function renderNomenclatureTable(items) {
@@ -244,17 +255,12 @@
     // =====================================================================
     // 2. ВКЛАДКА: ТОПОЛОГИЯ
     // =====================================================================
-    // forceReload - если true, принудительно перезагружает данные
-    function loadTopology(forceReload = false) {
-        // Если данные уже есть и это не принудительное обновление — просто отрисовываем
-        if (allTopology.length > 0 && !forceReload) {
-            renderGroupedTopology(allTopology);
-            return;
+    function loadTopology(showLoader = false) {
+        if (showLoader) {
+            document.getElementById('topo_loader').style.display = 'block';
+            document.getElementById('topo_grouped_list').innerHTML = ''; // Очищаем список
         }
 
-        document.getElementById('topo_loader').style.display = 'block';
-        document.getElementById('topo_grouped_list').innerHTML = '';
-        
         fetch(`${API_URL}?action=dash_getTopology`)
             .then(res => res.json())
             .then(data => {
