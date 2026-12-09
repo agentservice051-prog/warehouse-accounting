@@ -131,6 +131,9 @@
         
         <div class="panel">
             <h3>Топология склада (сгруппировано по ячейкам)</h3>
+            <div style="display: flex; justify-content: flex-end; margin-bottom: 10px;">
+                <button onclick="loadTopology(true)" style="background: var(--primary); padding: 8px 15px; border-radius: 5px;">🔄 Обновить</button>
+            </div>
             <div id="topo_loader" style="display: none;"><span class="loader"></span> Загрузка...</div>
             <div id="topo_grouped_list"></div>
         </div>
@@ -169,7 +172,7 @@
     let allTopology = [];     
 
     // =====================================================================
-    // ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК
+    // ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК (сбрасываем кеш при переходе)
     // =====================================================================
     function openTab(tabId) {
         document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
@@ -178,8 +181,9 @@
         event.target.classList.add('active');
         document.getElementById(tabId).classList.add('active');
 
-        if (tabId === 'tab-nom' && allNomenclature.length === 0) loadDashboardNomenclature();
-        if (tabId === 'tab-topo' && allTopology.length === 0) loadTopology();
+        // ВСЕГДА перезагружаем данные при входе на вкладку, чтобы данные были свежими
+        if (tabId === 'tab-nom') loadDashboardNomenclature();
+        if (tabId === 'tab-topo') loadTopology();
     }
 
     // =====================================================================
@@ -240,8 +244,17 @@
     // =====================================================================
     // 2. ВКЛАДКА: ТОПОЛОГИЯ
     // =====================================================================
-    function loadTopology() {
+    // forceReload - если true, принудительно перезагружает данные
+    function loadTopology(forceReload = false) {
+        // Если данные уже есть и это не принудительное обновление — просто отрисовываем
+        if (allTopology.length > 0 && !forceReload) {
+            renderGroupedTopology(allTopology);
+            return;
+        }
+
         document.getElementById('topo_loader').style.display = 'block';
+        document.getElementById('topo_grouped_list').innerHTML = '';
+        
         fetch(`${API_URL}?action=dash_getTopology`)
             .then(res => res.json())
             .then(data => {
@@ -249,10 +262,12 @@
                 renderGroupedTopology(allTopology);
                 document.getElementById('topo_loader').style.display = 'none';
             })
-            .catch(err => console.error('Ошибка загрузки топологии', err));
+            .catch(err => {
+                console.error('Ошибка загрузки топологии', err);
+                document.getElementById('topo_loader').style.display = 'none';
+            });
     }
 
-    // Отрисовка сгруппированной топологии
     function renderGroupedTopology(groupedData) {
         const container = document.getElementById('topo_grouped_list');
         container.innerHTML = '';
@@ -285,7 +300,6 @@
         });
     }
 
-    // Поиск по артикулу (Где лежит?)
     function findSkuLocation() {
         const sku = document.getElementById('topo_find_sku').value.trim();
         const resultDiv = document.getElementById('topo_find_result');
@@ -310,13 +324,11 @@
             });
     }
 
-    // Поиск по ячейке (Что лежит внутри?)
     function findAddressContent() {
         const address = document.getElementById('topo_find_address').value.trim().toLowerCase();
         const resultDiv = document.getElementById('topo_find_result');
         if (!address) return;
 
-        // Ищем в уже загруженном массиве allTopology
         const foundGroup = allTopology.find(g => g.address.toLowerCase() === address);
 
         if (!foundGroup) {
