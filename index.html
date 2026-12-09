@@ -3,436 +3,534 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Складской учёт (сканер)</title>
+    <title>Складской учёт</title>
     <style>
-        body { font-family: sans-serif; padding: 20px; text-align: center; background: #f4f4f9; margin: 0; }
-        .result-box { margin-top: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; text-align: left; background: white; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
-        .hidden { display: none !important; }
-        input, button { padding: 12px; margin: 5px 0; font-size: 16px; width: 100%; box-sizing: border-box; border-radius: 5px; border: 1px solid #ccc; }
-        button { cursor: pointer; font-weight: bold; border: none; color: white; }
-        .btn-add { background: #4CAF50; }
-        .btn-remove { background: #f44336; }
-        .btn-move { background: #2196F3; }
-        .btn-confirm { background: #FF9800; }
-        .btn-cancel { background: #9e9e9e; }
+        /* Базовые стили с темным фоном */
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 0; margin: 0; background: #2c3e50; color: #333; }
         
-        #scannerInput {
-            font-size: 20px;
-            border: 3px solid #2196F3;
-            text-align: center;
-            margin-bottom: 20px;
-            background-color: #e3f2fd;
-        }
+        /* Главный контейнер */
+        .app-container { max-width: 600px; margin: 0 auto; min-height: 100vh; background: #ecf0f1; display: flex; flex-direction: column; }
+        
+        /* Шапка */
+        .header { background: #34495e; color: white; padding: 15px; display: flex; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); position: sticky; top: 0; z-index: 100; }
+        .header h2 { margin: 0; font-size: 20px; flex-grow: 1; text-align: center; }
+        .back-btn { background: #e67e22; color: white; border: none; padding: 8px 15px; border-radius: 5px; font-weight: bold; cursor: pointer; display: none; /* Скрыта по умолчанию */ }
+        
+        /* Экраны */
+        .screen { display: none; padding: 20px; flex-grow: 1; }
+        .screen.active { display: block; }
 
-        /* --- СТИЛИ ДЛЯ КАРТОЧЕК ТОВАРОВ В ЯЧЕЙКЕ --- */
-        .item-card {
-            padding: 12px;
-            border: 2px solid #eee;
-            border-radius: 6px;
-            margin-bottom: 8px;
-            cursor: pointer;
-            background: #fff;
-            transition: all 0.2s;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .item-card:hover { background: #f9f9f9; }
-        /* Стиль для выбранного товара */
-        .item-card.selected {
-            border-color: #2196F3;
-            background-color: #e3f2fd;
-            box-shadow: 0 2px 8px rgba(33, 150, 243, 0.3);
-        }
-        .item-card .sku { font-weight: bold; font-size: 16px; color: #333; }
-        .item-card .name { font-size: 13px; color: #666; margin-top: 4px; }
-        .item-card .qty { font-weight: bold; color: #4CAF50; font-size: 18px; white-space: nowrap; }
+        /* Главное меню */
+        .menu-list { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+        .menu-btn { padding: 20px; font-size: 18px; font-weight: bold; color: white; border: none; border-radius: 8px; cursor: pointer; text-align: left; box-shadow: 0 2px 4px rgba(0,0,0,0.1); transition: transform 0.1s; }
+        .menu-btn:active { transform: scale(0.98); }
+        .menu-btn.m1 { background: #e67e22; } /* Приемка */
+        .menu-btn.m2 { background: #d35400; } /* Отгрузка */
+        .menu-btn.m3 { background: #2980b9; } /* Перемещение */
+        .menu-btn.m4 { background: #f1c40f; color: #333; } /* Инвентаризация */
 
-        /* Стили для поиска SKU (Приход) */
+        /* Общие элементы форм */
+        input, button { padding: 12px; margin: 5px 0; font-size: 16px; width: 100%; box-sizing: border-box; border-radius: 5px; border: 1px solid #bdc3c7; }
+        button { cursor: pointer; font-weight: bold; border: none; color: white; }
+        .hidden { display: none !important; }
+        
+        /* Блоки операций */
+        .operation-box { background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        
+        /* Поле сканера */
+        #scannerInput { font-size: 20px; border: 3px solid #2980b9; text-align: center; background-color: #e3f2fd; margin-bottom: 15px; }
+
+        /* Стили карточек товаров */
+        .item-card { padding: 15px; border: 2px solid #eee; border-radius: 6px; margin-bottom: 10px; cursor: pointer; background: #fff; display: flex; justify-content: space-between; align-items: center; }
+        .item-card.selected { border-color: #2980b9; background-color: #e3f2fd; box-shadow: 0 2px 8px rgba(41, 128, 185, 0.3); }
+        .item-card .sku { font-weight: bold; font-size: 16px; }
+        .item-card .name { font-size: 13px; color: #666; }
+        .item-card .qty { font-weight: bold; color: #27ae60; font-size: 18px; }
+
+        /* Поиск SKU */
         .sku-search-container { position: relative; }
-        #skuDropdown {
-            position: absolute; top: 100%; left: 0; width: 100%;
-            background: white; border: 1px solid #ccc; border-top: none;
-            max-height: 200px; overflow-y: auto; z-index: 10;
-            text-align: left; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        }
+        #skuDropdown { position: absolute; top: 100%; left: 0; width: 100%; background: white; border: 1px solid #ccc; max-height: 200px; overflow-y: auto; z-index: 10; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
         .sku-option { padding: 12px; cursor: pointer; border-bottom: 1px solid #eee; font-size: 16px; }
         .sku-option:hover { background: #f0f0f0; }
 
-        /* Стили для модального окна */
-        #moveModal {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.6); display: flex; justify-content: center; align-items: center; z-index: 1000;
-        }
+        /* Модальное окно */
+        #moveModal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; justify-content: center; align-items: center; z-index: 1000; }
         .modal-content { background: white; padding: 20px; border-radius: 10px; width: 90%; max-width: 400px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
-        #targetAddress { font-size: 20px; border: 3px solid #FF9800; text-align: center; background-color: #fff3e0; }
+        
+        /* Кнопки */
+        .btn-green { background: #27ae60; }
+        .btn-red { background: #c0392b; }
+        .btn-blue { background: #2980b9; }
+        .btn-orange { background: #e67e22; }
     </style>
 </head>
 <body>
 
-    <h2>Сканер ячеек</h2>
+<div class="app-container">
+    <!-- ШАПКА -->
+    <div class="header">
+        <button class="back-btn" id="backBtn" onclick="showMainMenu()">← Назад</button>
+        <h2 id="screenTitle">Склад</h2>
+    </div>
+
+    <!-- ГЛАВНОЕ МЕНЮ -->
+    <div id="screen-menu" class="screen active">
+        <div class="menu-list">
+            <button class="menu-btn m1" onclick="switchScreen('screen-receive', 'Приёмка')">Приёмка</button>
+            <button class="menu-btn m2" onclick="switchScreen('screen-shipment', 'Отгрузка')">Отгрузка</button>
+            <button class="menu-btn m3" onclick="switchScreen('screen-move', 'Перемещение по ячейкам')">Перемещение по ячейкам</button>
+            <button class="menu-btn m4" onclick="switchScreen('screen-inventory', 'Инвентаризация')">Инвентаризация</button>
+        </div>
+    </div>
+
+    <!-- ЭКРАН: ПРИЕМКА -->
+    <div id="screen-receive" class="screen">
+        <input type="text" id="rec_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
+        
+        <div class="operation-box">
+            <h4>Принять товар в ячейку</h4>
+            <p>Ячейка: <b id="rec_cellAddr" style="color: #e67e22;">Не выбрана</b></p>
+            
+            <label>Артикул:</label>
+            <div class="sku-search-container">
+                <input type="text" id="rec_skuSearch" placeholder="Введите или выберите SKU..." autocomplete="off">
+                <div id="rec_skuDropdown" class="hidden"></div>
+            </div>
+            <input type="hidden" id="rec_selectedSku" value="">
+
+            <label>Количество:</label>
+            <input type="number" id="rec_qty" placeholder="Введите кол-во" min="1">
+            
+            <button class="btn-green" onclick="doReceive()">Принять на склад</button>
+        </div>
+    </div>
+
+    <!-- ЭКРАН: ОТГРУЗКА (РАСХОД) -->
+    <div id="screen-shipment" class="screen">
+        <input type="text" id="ship_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
+        
+        <div class="operation-box">
+            <h4>Отгрузить товар из ячейки</h4>
+            <p>Ячейка: <b id="ship_cellAddr" style="color: #c0392b;">Не выбрана</b></p>
+            
+            <div id="ship_itemsList"></div>
+
+            <div id="ship_actionPanel" style="opacity: 0.5; pointer-events: none;">
+                <p>Выбран: <b id="ship_selectedItemText">Ничего</b></p>
+                <label>Количество:</label>
+                <input type="number" id="ship_qty" placeholder="Введите кол-во" min="1">
+                <button class="btn-red" onclick="doShipment()">Отгрузить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ЭКРАН: ПЕРЕМЕЩЕНИЕ -->
+    <div id="screen-move" class="screen">
+        <input type="text" id="mov_scanner" class="scanner-input" placeholder="Отсканируйте ячейку-ИСТОЧНИК..." autocomplete="off">
+        
+        <div class="operation-box">
+            <h4>Переместить товар</h4>
+            <p>Источник: <b id="mov_cellAddr" style="color: #2980b9;">Не выбран</b></p>
+            
+            <div id="mov_itemsList"></div>
+
+            <div id="mov_actionPanel" style="opacity: 0.5; pointer-events: none;">
+                <p>Выбран: <b id="mov_selectedItemText">Ничего</b></p>
+                <button class="btn-blue" onclick="openMoveModal()">Переместить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ЭКРАН: ИНВЕНТАРИЗАЦИЯ -->
+    <div id="screen-inventory" class="screen">
+        <input type="text" id="inv_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
+        
+        <div class="operation-box">
+            <h4>Содержимое ячейки</h4>
+            <p>Ячейка: <b id="inv_cellAddr" style="color: #f39c12;">Не выбрана</b></p>
+            <div id="inv_itemsList" style="margin-top: 15px;">
+                <p style="color: #666;">Отсканируйте ячейку для просмотра...</p>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО ПЕРЕМЕЩЕНИЯ -->
+<div id="moveModal" class="hidden">
+    <div class="modal-content">
+        <h3 style="text-align: center; margin-top: 0;">Перемещение</h3>
+        <p style="text-align: center; font-size: 14px; color: #666;">
+            Товар: <b id="modalSkuName"></b><br>В наличии: <b id="modalMaxQty"></b>
+        </p>
+        
+        <label>Количество к перемещению:</label>
+        <input type="number" id="modalMoveQty" placeholder="Введите кол-во" min="1">
+        
+        <p style="font-weight: bold; margin-top: 15px; margin-bottom: 5px;">Куда переместить?</p>
+        <p style="font-size: 12px; color: #666; margin-top: 0;">Отсканируйте НОВУЮ ячейку:</p>
+        <input type="text" id="modalTargetAddress" placeholder="Ожидание сканирования..." autocomplete="off" style="border: 3px solid #e67e22;">
+        
+        <div style="display: flex; gap: 10px; margin-top: 15px;">
+            <button style="background: #95a5a6;" onclick="closeMoveModal()">Отмена</button>
+            <button class="btn-orange" onclick="confirmMove()">Подтвердить</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycby9aASGBY0RBH3VZQ9K2f7Cz32MUfU2ZxIasxTus-xl5IduMRc9pkWdJiPpORpdF8yx/exec'; // !!! ВСТАВЬТЕ ВАШ URL ИЗ APPS SCRIPT !!!
     
-    <input type="text" id="scannerInput" placeholder="Отсканируйте QR-код ячейки..." autocomplete="off">
+    let allSkus = [];
+    let activeScannerId = 'rec_scanner'; // ID текущего активного поля сканера
 
-    <div id="result" class="result-box hidden">
-        <h3>Ячейка: <span id="cellAddress" style="color: #2196F3;"></span></h3>
+    // Данные для перемещения
+    let moveSourceAddress = '';
+    let moveSelectedItem = null;
+
+    // =====================================================================
+    // НАВИГАЦИЯ И СМЕНА ЭКРАНОВ
+    // =====================================================================
+    function switchScreen(screenId, title) {
+        // Скрываем все экраны
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        // Показываем нужный
+        document.getElementById(screenId).classList.add('active');
         
-        <!-- СЮДА БУДУТ ВЫВОДИТЬСЯ КАРТОЧКИ ТОВАРОВ -->
-        <p style="font-size: 14px; color: #666; margin-bottom: 5px;" id="emptyCellMessage">Выберите товар для работы:</p>
-        <div id="itemsList" style="margin-bottom: 15px;"></div>
-
-        <div class="action-panel">
-            
-            <!-- БЛОК ДЛЯ ПРИХОДА (С поиском) -->
-            <div id="addSection" style="background: #e8f5e9; padding: 15px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #c8e6c9;">
-                <h4 style="margin-top: 0; color: #2e7d32;">Принять новый товар (Приход)</h4>
-                <label>Артикул:</label>
-                <div class="sku-search-container">
-                    <input type="text" id="skuSearchInput" placeholder="Введите или выберите SKU..." autocomplete="off">
-                    <div id="skuDropdown" class="hidden"></div>
-                </div>
-                <input type="hidden" id="selectedSkuInput" value="">
-
-                <label>Количество:</label>
-                <input type="number" id="addQtyInput" placeholder="Введите кол-во" min="1">
-                
-                <button onclick="addStock()" class="btn-add" style="margin-top: 10px;">Принять на склад</button>
-            </div>
-
-            <!-- БЛОК ДЕЙСТВИЙ С ВЫБРАННЫМ ТОВАРОМ -->
-            <div id="actionsSection" style="background: #e3f2fd; padding: 15px; border-radius: 8px; border: 1px solid #bbdefb;">
-                <h4 style="margin-top: 0; color: #1565c0;">Действие с выбранным товаром</h4>
-                <p style="font-size: 14px; margin: 0 0 10px 0;">Выбран: <b id="selectedItemText" style="color: #1565c0;">Ничего не выбрано</b></p>
-                
-                <label>Количество:</label>
-                <input type="number" id="actionQtyInput" placeholder="Введите кол-во" min="1">
-                
-                <div style="display: flex; gap: 10px; margin-top: 10px;">
-                    <button onclick="removeStock()" class="btn-remove">Расход</button>
-                    <button onclick="showMoveModal()" class="btn-move">Переместить</button>
-                </div>
-            </div>
-
-        </div>
-    </div>
-
-    <!-- МОДАЛЬНОЕ ОКНО ДЛЯ ПЕРЕМЕЩЕНИЯ -->
-    <div id="moveModal" class="hidden">
-        <div class="modal-content">
-            <h3 style="text-align: center;">Перемещение товара</h3>
-            <p style="text-align: center; font-size: 14px; color: #666;">
-                Товар: <b id="modalSkuName"></b><br>Кол-во: <b id="modalQty"></b>
-            </p>
-            
-            <p style="font-weight: bold; text-align: center; margin-bottom: 5px;">Куда переместить?</p>
-            <p style="text-align: center; font-size: 12px; color: #666; margin-top: 0;">Отсканируйте QR-код НОВОЙ ячейки:</p>
-            
-            <input type="text" id="targetAddress" placeholder="Ожидание сканирования..." autocomplete="off">
-            
-            <div style="display: flex; gap: 10px; margin-top: 15px;">
-                <button onclick="closeMoveModal()" class="btn-cancel">Отмена</button>
-                <button onclick="confirmMove()" class="btn-confirm">Подтвердить</button>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        const API_URL = 'https://script.google.com/macros/s/AKfycby9aASGBY0RBH3VZQ9K2f7Cz32MUfU2ZxIasxTus-xl5IduMRc9pkWdJiPpORpdF8yx/exec'; // !!! ВСТАВЬТЕ ВАШ URL !!!
+        // Настраиваем шапку
+        document.getElementById('screenTitle').innerText = title;
+        document.getElementById('backBtn').style.display = 'block';
         
-        let currentAddress = '';
-        let allSkus = []; // Список всех артикулов для прихода
-        let selectedItemForAction = null; // Выбранный товар из списка в ячейке
-        
-        const scannerInput = document.getElementById('scannerInput');
-        const resultDiv = document.getElementById('result');
-        const moveModal = document.getElementById('moveModal');
-        const targetAddressInput = document.getElementById('targetAddress');
-        const skuSearchInput = document.getElementById('skuSearchInput');
-        const skuDropdown = document.getElementById('skuDropdown');
-        const selectedSkuInput = document.getElementById('selectedSkuInput');
-        
-        const itemsListDiv = document.getElementById('itemsList');
-        const emptyCellMessage = document.getElementById('emptyCellMessage');
-        const selectedItemText = document.getElementById('selectedItemText');
-        const actionsSection = document.getElementById('actionsSection');
+        // Определяем активное поле сканера для этого экрана
+        if (screenId === 'screen-receive') activeScannerId = 'rec_scanner';
+        else if (screenId === 'screen-shipment') activeScannerId = 'ship_scanner';
+        else if (screenId === 'screen-move') activeScannerId = 'mov_scanner';
+        else if (screenId === 'screen-inventory') activeScannerId = 'inv_scanner';
 
-        // =====================================================================
-        // 🔥 СТОРОЖЕВОЙ ТАЙМЕР (Heartbeat от засыпания)
-        // =====================================================================
-        setInterval(function() {
-            // Если открыто модальное окно или мы вводим SKU - не трогаем фокус
-            if (!moveModal.classList.contains('hidden') || document.activeElement === skuSearchInput) return;
+        // Ставим фокус
+        document.getElementById(activeScannerId).focus();
+        document.getElementById(activeScannerId).value = '';
+    }
+
+    function showMainMenu() {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById('screen-menu').classList.add('active');
+        document.getElementById('screenTitle').innerText = 'Склад';
+        document.getElementById('backBtn').style.display = 'none';
+        activeScannerId = null; // Сканер на главном экране отключен
+    }
+
+    // =====================================================================
+    // ОБРАБОТКА СКАНИРОВАНИЯ (Глобальный перехват)
+    // =====================================================================
+    document.addEventListener('change', function(e) {
+        if (e.target.classList.contains('scanner-input')) {
+            const address = e.target.value.trim();
+            e.target.value = ''; // Очищаем поле
+            e.target.focus(); // Возвращаем фокус
             
-            if (document.activeElement !== scannerInput && document.activeElement !== document.getElementById('addQtyInput') && document.activeElement !== document.getElementById('actionQtyInput')) {
-                scannerInput.focus();
-            }
-            // Пинг сервера
-            fetch(`${API_URL}?action=ping`).catch(e => console.log('Heartbeat'));
-        }, 30000);
-
-        // =====================================================================
-        // ЗАГРУЗКА НОМЕНКЛАТУРЫ (Для прихода)
-        // =====================================================================
-        function loadNomenclature() {
-            fetch(`${API_URL}?action=getNomenclature`)
-                .then(response => response.json())
-                .then(data => { allSkus = data; })
-                .catch(err => console.error('Ошибка загрузки: ', err));
-        }
-
-        // Поиск SKU (Автокомплит для прихода)
-        skuSearchInput.addEventListener('input', function() {
-            const query = this.value.trim().toLowerCase();
-            skuDropdown.innerHTML = '';
-            
-            if (query.length === 0) {
-                skuDropdown.classList.add('hidden');
-                selectedSkuInput.value = '';
-                return;
-            }
-
-            const filtered = allSkus.filter(item => item.sku.toLowerCase().includes(query));
-
-            if (filtered.length === 0) {
-                skuDropdown.classList.add('hidden');
-                selectedSkuInput.value = this.value.trim(); // Ручной ввод
-                return;
-            }
-
-            filtered.forEach(item => {
-                const div = document.createElement('div');
-                div.className = 'sku-option';
-                div.innerText = item.name ? `${item.sku} — ${item.name}` : item.sku;
-                
-                div.addEventListener('click', function(e) {
-                    e.preventDefault(); e.stopPropagation();
-                    skuSearchInput.value = item.sku;
-                    selectedSkuInput.value = item.sku;
-                    skuDropdown.classList.add('hidden');
-                    document.getElementById('addQtyInput').focus(); // Сразу переводим курсор на кол-во
-                });
-                skuDropdown.appendChild(div);
-            });
-            skuDropdown.classList.remove('hidden');
-        });
-
-        document.addEventListener('click', function(e) {
-            if (!skuSearchInput.contains(e.target) && !skuDropdown.contains(e.target)) {
-                skuDropdown.classList.add('hidden');
-            }
-        });
-
-        // =====================================================================
-        // ОБРАБОТКА СКАНИРОВАНИЯ ЯЧЕЙКИ
-        // =====================================================================
-        function processScannedAddress(address) {
             if (!address) return;
-            currentAddress = address.trim();
-            document.getElementById('cellAddress').innerText = currentAddress;
-            
-            // Сброс предыдущих состояний
-            skuSearchInput.value = '';
-            selectedSkuInput.value = '';
-            document.getElementById('addQtyInput').value = '';
-            document.getElementById('actionQtyInput').value = '';
-            skuDropdown.classList.add('hidden');
-            selectedItemForAction = null;
-            updateSelectedItemUI(); // Сброс выбранной карточки
-            
-            fetch(`${API_URL}?action=get&address=${encodeURIComponent(currentAddress)}`)
-                .then(response => response.json())
-                .then(data => {
-                    itemsListDiv.innerHTML = '';
 
-                    if (data.length === 0) {
-                        emptyCellMessage.innerText = 'Ячейка пуста. Можно принять новый товар ниже.';
-                        actionsSection.style.opacity = '0.5'; // Визуально блокируем действия
-                        actionsSection.style.pointerEvents = 'none';
-                    } else {
-                        emptyCellMessage.innerText = 'Нажмите на товар, чтобы выбрать его:';
-                        actionsSection.style.opacity = '1';
-                        actionsSection.style.pointerEvents = 'auto';
-
-                        data.forEach(item => {
-                            const card = document.createElement('div');
-                            card.className = 'item-card';
-                            card.dataset.sku = item.sku;
-                            
-                            let nameHtml = '';
-                            if (item.name && item.name !== 'Название (заполнить)') {
-                                nameHtml = `<div class="name">${item.name}</div>`;
-                            }
-                            
-                            card.innerHTML = `
-                                <div>
-                                    <div class="sku">${item.sku}</div>
-                                    ${nameHtml}
-                                </div>
-                                <div class="qty">${item.qty} шт.</div>
-                            `;
-                            
-                            // Событие выбора карточки
-                            card.addEventListener('click', function() {
-                                // Снимаем выделение со всех карточек
-                                document.querySelectorAll('.item-card').forEach(c => c.classList.remove('selected'));
-                                // Выделяем текущую
-                                this.classList.add('selected');
-                                
-                                // Сохраняем данные выбранного товара
-                                selectedItemForAction = {
-                                    sku: item.sku,
-                                    name: item.name,
-                                    qty: item.qty
-                                };
-                                
-                                updateSelectedItemUI();
-                            });
-                            
-                            itemsListDiv.appendChild(card);
-                        });
-                    }
-                    resultDiv.classList.remove('hidden');
-                })
-                .catch(err => alert('Ошибка API: ' + err));
-        }
-
-        // Обновление текста о выбранном товаре
-        function updateSelectedItemUI() {
-            if (selectedItemForAction) {
-                selectedItemText.innerText = `${selectedItemForAction.sku} (В наличии: ${selectedItemForAction.qty} шт.)`;
-            } else {
-                selectedItemText.innerText = 'Ничего не выбрано';
+            // В зависимости от того, на каком экране мы находимся
+            if (e.target.id === 'rec_scanner') {
+                document.getElementById('rec_cellAddr').innerText = address;
+                document.getElementById('rec_cellAddr').dataset.address = address;
+            } 
+            else if (e.target.id === 'ship_scanner') {
+                document.getElementById('ship_cellAddr').innerText = address;
+                loadItemsForShipment(address);
+            } 
+            else if (e.target.id === 'mov_scanner') {
+                document.getElementById('mov_cellAddr').innerText = address;
+                moveSourceAddress = address;
+                loadItemsForMove(address);
+            }
+            else if (e.target.id === 'inv_scanner') {
+                document.getElementById('inv_cellAddr').innerText = address;
+                loadItemsForInventory(address);
             }
         }
+    });
 
-        // Сканирование
-        scannerInput.addEventListener('change', function() {
-            const address = this.value.trim();
-            if (address) processScannedAddress(address);
-            this.value = ''; 
-            this.focus();    
+    // Возврат фокуса при кликах по пустому месту
+    document.body.addEventListener('click', function(e) {
+        if (!activeScannerId) return; // Если мы в главном меню - не перебиваем
+        if (!document.getElementById('moveModal').classList.contains('hidden')) return; // Если открыто модальное окно
+
+        if (['INPUT', 'BUTTON', 'SELECT', 'OPTION'].includes(e.target.tagName) || e.target.closest('.sku-option')) {
+            return; // Не перебиваем клики по формам
+        }
+        
+        document.getElementById(activeScannerId).focus();
+    });
+
+    // =====================================================================
+    // ЛОГИКА: ПРИЕМКА
+    // =====================================================================
+    function loadNomenclature() {
+        fetch(`${API_URL}?action=getNomenclature`)
+            .then(res => res.json())
+            .then(data => { allSkus = data; })
+            .catch(err => console.error(err));
+    }
+
+    // Автокомплит
+    document.getElementById('rec_skuSearch').addEventListener('input', function() {
+        const query = this.value.trim().toLowerCase();
+        const dropdown = document.getElementById('rec_skuDropdown');
+        dropdown.innerHTML = '';
+        
+        if (query.length === 0) { dropdown.classList.add('hidden'); document.getElementById('rec_selectedSku').value = ''; return; }
+
+        const filtered = allSkus.filter(item => item.sku.toLowerCase().includes(query));
+        if (filtered.length === 0) {
+            dropdown.classList.add('hidden');
+            document.getElementById('rec_selectedSku').value = this.value.trim(); // Ручной ввод
+            return;
+        }
+
+        filtered.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'sku-option';
+            div.innerText = item.name ? `${item.sku} — ${item.name}` : item.sku;
+            div.onclick = function(e) {
+                e.stopPropagation();
+                document.getElementById('rec_skuSearch').value = item.sku;
+                document.getElementById('rec_selectedSku').value = item.sku;
+                dropdown.classList.add('hidden');
+                document.getElementById('rec_qty').focus();
+            };
+            dropdown.appendChild(div);
         });
+        dropdown.classList.remove('hidden');
+    });
 
-        // =====================================================================
-        // ДЕЙСТВИЯ
-        // =====================================================================
+    function doReceive() {
+        const address = document.getElementById('rec_cellAddr').dataset.address;
+        const sku = document.getElementById('rec_selectedSku').value.trim();
+        const qty = Number(document.getElementById('rec_qty').value);
 
-        // 1. ПРИХОД (Добавление товара в ячейку)
-        function addStock() {
-            const sku = selectedSkuInput.value.trim();
-            const qty = Number(document.getElementById('addQtyInput').value);
-            
-            if (!sku) return alert('Выберите или введите артикул');
-            if (!qty || qty <= 0) return alert('Введите количество');
-            
-            fetch(`${API_URL}?action=update&address=${encodeURIComponent(currentAddress)}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=add`)
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        alert('Товар принят!');
-                        document.getElementById('addQtyInput').value = ''; // Очищаем кол-во
-                        processScannedAddress(currentAddress); // Обновляем список
-                        scannerInput.focus();
-                    } else {
-                        alert('Ошибка: ' + data.error);
-                    }
-                })
-                .catch(err => alert('Ошибка сети: ' + err));
-        }
+        if (!address) return alert('Сначала отсканируйте ячейку!');
+        if (!sku) return alert('Выберите артикул!');
+        if (!qty || qty <= 0) return alert('Введите количество!');
 
-        // 2. РАСХОД (Списание выбранного товара)
-        function removeStock() {
-            if (!selectedItemForAction) return alert('Сначала тапните по товару в списке, чтобы выбрать его!');
-            
-            const qty = Number(document.getElementById('actionQtyInput').value);
-            if (!qty || qty <= 0) return alert('Введите количество для расхода');
+        fetch(`${API_URL}?action=update&address=${encodeURIComponent(address)}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=add`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Товар успешно принят!');
+                    document.getElementById('rec_qty').value = '';
+                    document.getElementById('rec_skuSearch').value = '';
+                    document.getElementById('rec_selectedSku').value = '';
+                    document.getElementById(activeScannerId).focus();
+                } else { alert('Ошибка: ' + data.error); }
+            });
+    }
 
-            fetch(`${API_URL}?action=update&address=${encodeURIComponent(currentAddress)}&sku=${encodeURIComponent(selectedItemForAction.sku)}&qty=${qty}&type=remove`)
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        alert('Успешно списано!');
-                        document.getElementById('actionQtyInput').value = '';
-                        processScannedAddress(currentAddress);
-                        scannerInput.focus();
-                    } else {
-                        alert('Ошибка: ' + data.error);
-                    }
-                })
-                .catch(err => alert('Ошибка сети: ' + err));
-        }
+    // =====================================================================
+    // ЛОГИКА: ОТГРУЗКА
+    // =====================================================================
+    let shipSelectedItem = null;
 
-        // 3. ПЕРЕМЕЩЕНИЕ (Модальное окно)
-        function showMoveModal() {
-            if (!selectedItemForAction) return alert('Сначала тапните по товару в списке, чтобы выбрать его!');
-            
-            const qty = Number(document.getElementById('actionQtyInput').value);
-            if (!qty || qty <= 0) return alert('Введите количество для перемещения');
+    function loadItemsForShipment(address) {
+        const listDiv = document.getElementById('ship_itemsList');
+        const panel = document.getElementById('ship_actionPanel');
+        listDiv.innerHTML = 'Загрузка...';
+        shipSelectedItem = null;
+        panel.style.opacity = '0.5'; panel.style.pointerEvents = 'none';
+        document.getElementById('ship_selectedItemText').innerText = 'Ничего';
 
-            document.getElementById('modalSkuName').innerText = selectedItemForAction.sku;
-            document.getElementById('modalQty').innerText = qty;
-            
-            targetAddressInput.value = '';
-            targetAddressInput.style.border = "3px solid #FF9800";
-            
-            moveModal.classList.remove('hidden');
-            targetAddressInput.focus(); 
-        }
-
-        function closeMoveModal() {
-            moveModal.classList.add('hidden');
-            scannerInput.focus(); 
-        }
-
-        targetAddressInput.addEventListener('change', function() {
-            const target = this.value.trim();
-            if (target) {
-                this.style.border = "3px solid #4CAF50";
-                this.blur(); 
-            }
-        });
-
-        function confirmMove() {
-            const target = targetAddressInput.value.trim();
-            const qty = Number(document.getElementById('actionQtyInput').value);
-
-            if (!target) return alert('Отсканируйте ячейку назначения!');
-            if (!selectedItemForAction || !qty) return alert('Ошибка данных');
-
-            targetAddressInput.disabled = true;
-
-            fetch(`${API_URL}?action=update&address=${encodeURIComponent(currentAddress)}&sku=${encodeURIComponent(selectedItemForAction.sku)}&qty=${qty}&type=remove`)
-                .then(res => res.json())
-                .then(data => {
-                    if (data.success) {
-                        return fetch(`${API_URL}?action=update&address=${encodeURIComponent(target)}&sku=${encodeURIComponent(selectedItemForAction.sku)}&qty=${qty}&type=add`);
-                    } else {
-                        throw new Error('Не удалось списать: ' + data.error);
-                    }
-                })
-                .then(res => res.json())
-                .then(data => {
-                    if (data.success) {
-                        alert(`Успешно перемещено в ${target}!`);
-                        closeMoveModal();
-                        document.getElementById('actionQtyInput').value = '';
-                        processScannedAddress(currentAddress); 
-                    } else {
-                        alert('Ошибка при добавлении: ' + data.error);
-                    }
-                })
-                .catch(err => alert('Ошибка: ' + err.message))
-                .finally(() => {
-                    targetAddressInput.disabled = false;
-                    targetAddressInput.style.border = "3px solid #FF9800";
+        fetch(`${API_URL}?action=get&address=${encodeURIComponent(address)}`)
+            .then(res => res.json())
+            .then(data => {
+                listDiv.innerHTML = '';
+                if (data.length === 0) {
+                    listDiv.innerHTML = '<p style="color:#666;">Ячейка пуста.</p>';
+                    return;
+                }
+                data.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'item-card';
+                    card.innerHTML = `<div><div class="sku">${item.sku}</div></div><div class="qty">${item.qty} шт.</div>`;
+                    card.onclick = function() {
+                        document.querySelectorAll('#ship_itemsList .item-card').forEach(c => c.classList.remove('selected'));
+                        this.classList.add('selected');
+                        shipSelectedItem = item;
+                        panel.style.opacity = '1'; panel.style.pointerEvents = 'auto';
+                        document.getElementById('ship_selectedItemText').innerText = item.sku;
+                    };
+                    listDiv.appendChild(card);
                 });
-        }
+            });
+    }
 
-        // Запуск
-        window.onload = function() {
-            scannerInput.focus();
-            loadNomenclature();
-        };
-    </script>
+    function doShipment() {
+        const address = document.getElementById('ship_cellAddr').innerText;
+        const qty = Number(document.getElementById('ship_qty').value);
+
+        if (!shipSelectedItem) return alert('Выберите товар из списка!');
+        if (!qty || qty <= 0) return alert('Введите количество!');
+
+        fetch(`${API_URL}?action=update&address=${encodeURIComponent(address)}&sku=${encodeURIComponent(shipSelectedItem.sku)}&qty=${qty}&type=remove`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Успешно отгружено!');
+                    document.getElementById('ship_qty').value = '';
+                    loadItemsForShipment(address); // Обновляем список
+                } else { alert('Ошибка: ' + data.error); }
+            });
+    }
+
+    // =====================================================================
+    // ЛОГИКА: ПЕРЕМЕЩЕНИЕ
+    // =====================================================================
+    function loadItemsForMove(address) {
+        const listDiv = document.getElementById('mov_itemsList');
+        const panel = document.getElementById('mov_actionPanel');
+        listDiv.innerHTML = 'Загрузка...';
+        moveSelectedItem = null;
+        panel.style.opacity = '0.5'; panel.style.pointerEvents = 'none';
+        document.getElementById('mov_selectedItemText').innerText = 'Ничего';
+
+        fetch(`${API_URL}?action=get&address=${encodeURIComponent(address)}`)
+            .then(res => res.json())
+            .then(data => {
+                listDiv.innerHTML = '';
+                if (data.length === 0) {
+                    listDiv.innerHTML = '<p style="color:#666;">Ячейка пуста.</p>';
+                    return;
+                }
+                data.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'item-card';
+                    card.innerHTML = `<div><div class="sku">${item.sku}</div></div><div class="qty">${item.qty} шт.</div>`;
+                    card.onclick = function() {
+                        document.querySelectorAll('#mov_itemsList .item-card').forEach(c => c.classList.remove('selected'));
+                        this.classList.add('selected');
+                        moveSelectedItem = item;
+                        panel.style.opacity = '1'; panel.style.pointerEvents = 'auto';
+                        document.getElementById('mov_selectedItemText').innerText = item.sku;
+                    };
+                    listDiv.appendChild(card);
+                });
+            });
+    }
+
+    // Открытие модального окна
+    function openMoveModal() {
+        if (!moveSelectedItem) return alert('Выберите товар!');
+        
+        document.getElementById('modalSkuName').innerText = moveSelectedItem.sku;
+        document.getElementById('modalMaxQty').innerText = moveSelectedItem.qty + ' шт.';
+        document.getElementById('modalMoveQty').value = ''; // Очищаем поле
+        document.getElementById('modalTargetAddress').value = '';
+        document.getElementById('modalTargetAddress').style.border = "3px solid #e67e22";
+        
+        document.getElementById('moveModal').classList.remove('hidden');
+        // Фокус сразу на ввод количества, так как сканировать пока нечего
+        document.getElementById('modalMoveQty').focus();
+    }
+
+    function closeMoveModal() {
+        document.getElementById('moveModal').classList.add('hidden');
+        document.getElementById(activeScannerId).focus(); // Возвращаем фокус
+    }
+
+    // Сканирование внутри модального окна
+    document.getElementById('modalTargetAddress').addEventListener('change', function() {
+        if (this.value.trim()) {
+            this.style.border = "3px solid #27ae60"; // Зеленый при успехе
+            this.blur(); // Прячем клавиатуру
+        }
+    });
+
+    function confirmMove() {
+        const target = document.getElementById('modalTargetAddress').value.trim();
+        const qty = Number(document.getElementById('modalMoveQty').value);
+
+        if (!qty || qty <= 0) return alert('Введите количество!');
+        if (qty > moveSelectedItem.qty) return alert('Нельзя переместить больше, чем есть в ячейке!');
+        if (!target) return alert('Отсканируйте ячейку назначения!');
+
+        const btn = document.querySelector('#moveModal .btn-orange');
+        btn.disabled = true; btn.innerText = 'Ждите...';
+
+        // 1. Списываем из источника
+        fetch(`${API_URL}?action=update&address=${encodeURIComponent(moveSourceAddress)}&sku=${encodeURIComponent(moveSelectedItem.sku)}&qty=${qty}&type=remove`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    // 2. Добавляем в цель
+                    return fetch(`${API_URL}?action=update&address=${encodeURIComponent(target)}&sku=${encodeURIComponent(moveSelectedItem.sku)}&qty=${qty}&type=add`);
+                } else { throw new Error('Ошибка списания: ' + data.error); }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert(`Успешно перемещено ${qty} шт. в ${target}`);
+                    closeMoveModal();
+                    loadItemsForMove(moveSourceAddress); // Обновляем список источника
+                } else { alert('Ошибка добавления: ' + data.error); }
+            })
+            .catch(err => alert(err.message))
+            .finally(() => {
+                btn.disabled = false; btn.innerText = 'Подтвердить';
+            });
+    }
+
+    // =====================================================================
+    // ЛОГИКА: ИНВЕНТАРИЗАЦИЯ (Просто просмотр)
+    // =====================================================================
+    function loadItemsForInventory(address) {
+        const listDiv = document.getElementById('inv_itemsList');
+        listDiv.innerHTML = '<p>Загрузка...</p>';
+
+        fetch(`${API_URL}?action=get&address=${encodeURIComponent(address)}`)
+            .then(res => res.json())
+            .then(data => {
+                listDiv.innerHTML = '';
+                if (data.length === 0) {
+                    listDiv.innerHTML = '<p style="color:#666; font-size: 18px;">Ячейка пуста.</p>';
+                    return;
+                }
+                data.forEach(item => {
+                    let nameStr = (item.name && item.name !== 'Название (заполнить)') ? `<div style="font-size: 14px; color: #666;">${item.name}</div>` : '';
+                    listDiv.innerHTML += `
+                        <div style="padding: 15px; border-bottom: 1px solid #eee;">
+                            <div style="font-weight: bold; font-size: 18px;">${item.sku}</div>
+                            ${nameStr}
+                            <div style="font-size: 20px; color: #27ae60; font-weight: bold; margin-top: 5px;">${item.qty} шт.</div>
+                        </div>
+                    `;
+                });
+            });
+    }
+
+    // =====================================================================
+    // ИНИЦИАЛИЗАЦИЯ И "СТОРОЖЕВОЙ ТАЙМЕР"
+    // =====================================================================
+    window.onload = function() {
+        showMainMenu();
+        loadNomenclature();
+    };
+
+    // Поддержание активности и фокуса
+    setInterval(function() {
+        // Пинг сервера
+        fetch(`${API_URL}?action=ping`).catch(e => console.log('Ping error'));
+
+        // Если мы в меню - фокус не нужен
+        if (!activeScannerId) return;
+        // Если открыто модальное окно - не трогаем
+        if (!document.getElementById('moveModal').classList.contains('hidden')) return;
+        
+        // Если фокус потерян и мы не вводим текст вручную
+        const activeEl = document.activeElement;
+        if (activeEl.tagName !== 'INPUT' && activeEl.tagName !== 'BUTTON') {
+            document.getElementById(activeScannerId).focus();
+        }
+    }, 30000);
+</script>
 </body>
 </html>
