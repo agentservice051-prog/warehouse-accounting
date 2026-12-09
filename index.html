@@ -5,42 +5,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Складской учёт</title>
     <style>
-        /* Базовые стили с темным фоном */
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 0; margin: 0; background: #2c3e50; color: #333; }
         
-        /* Главный контейнер */
-        .app-container { max-width: 600px; margin: 0 auto; min-height: 100vh; background: #ecf0f1; display: flex; flex-direction: column; }
+        .app-container { max-width: 600px; margin: 0 auto; min-height: 100vh; background: #ecf0f1; display: flex; flex-direction: column; position: relative; }
         
         /* Шапка */
-        .header { background: #34495e; color: white; padding: 15px; display: flex; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); position: sticky; top: 0; z-index: 100; }
-        .header h2 { margin: 0; font-size: 20px; flex-grow: 1; text-align: center; }
-        .back-btn { background: #e67e22; color: white; border: none; padding: 8px 15px; border-radius: 5px; font-weight: bold; cursor: pointer; display: none; /* Скрыта по умолчанию */ }
+        .header { background: #34495e; color: white; padding: 10px 15px; display: flex; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); position: sticky; top: 0; z-index: 100; }
+        .header h2 { margin: 0; font-size: 18px; flex-grow: 1; text-align: center; padding-right: 60px; /* Компенсация кнопки */ }
         
-        /* Экраны */
-        .screen { display: none; padding: 20px; flex-grow: 1; }
+        /* Маленькая кнопка Назад */
+        .back-btn { background: #e67e22; color: white; border: none; padding: 6px 12px; border-radius: 4px; font-size: 14px; font-weight: bold; cursor: pointer; display: none; position: absolute; left: 15px; }
+        
+        .screen { display: none; padding: 15px; flex-grow: 1; }
         .screen.active { display: block; }
 
         /* Главное меню */
-        .menu-list { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
-        .menu-btn { padding: 20px; font-size: 18px; font-weight: bold; color: white; border: none; border-radius: 8px; cursor: pointer; text-align: left; box-shadow: 0 2px 4px rgba(0,0,0,0.1); transition: transform 0.1s; }
+        .menu-list { display: flex; flex-direction: column; gap: 10px; margin-top: 15px; }
+        .menu-btn { padding: 18px; font-size: 18px; font-weight: bold; color: white; border: none; border-radius: 8px; cursor: pointer; text-align: left; box-shadow: 0 2px 4px rgba(0,0,0,0.1); transition: transform 0.1s; }
         .menu-btn:active { transform: scale(0.98); }
-        .menu-btn.m1 { background: #e67e22; } /* Приемка */
-        .menu-btn.m2 { background: #d35400; } /* Отгрузка */
-        .menu-btn.m3 { background: #2980b9; } /* Перемещение */
-        .menu-btn.m4 { background: #f1c40f; color: #333; } /* Инвентаризация */
+        .menu-btn.m1 { background: #e67e22; } .menu-btn.m2 { background: #d35400; }
+        .menu-btn.m3 { background: #2980b9; } .menu-btn.m4 { background: #f1c40f; color: #333; }
 
-        /* Общие элементы форм */
+        /* Формы */
         input, button { padding: 12px; margin: 5px 0; font-size: 16px; width: 100%; box-sizing: border-box; border-radius: 5px; border: 1px solid #bdc3c7; }
         button { cursor: pointer; font-weight: bold; border: none; color: white; }
         .hidden { display: none !important; }
-        
-        /* Блоки операций */
         .operation-box { background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
         
-        /* Поле сканера */
-        #scannerInput { font-size: 20px; border: 3px solid #2980b9; text-align: center; background-color: #e3f2fd; margin-bottom: 15px; }
+        .scanner-input { font-size: 18px; border: 3px solid #2980b9; text-align: center; background-color: #e3f2fd; margin-bottom: 15px; }
 
-        /* Стили карточек товаров */
+        /* Карточки товаров */
         .item-card { padding: 15px; border: 2px solid #eee; border-radius: 6px; margin-bottom: 10px; cursor: pointer; background: #fff; display: flex; justify-content: space-between; align-items: center; }
         .item-card.selected { border-color: #2980b9; background-color: #e3f2fd; box-shadow: 0 2px 8px rgba(41, 128, 185, 0.3); }
         .item-card .sku { font-weight: bold; font-size: 16px; }
@@ -49,7 +43,7 @@
 
         /* Поиск SKU */
         .sku-search-container { position: relative; }
-        #skuDropdown { position: absolute; top: 100%; left: 0; width: 100%; background: white; border: 1px solid #ccc; max-height: 200px; overflow-y: auto; z-index: 10; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        #rec_skuDropdown { position: absolute; top: 100%; left: 0; width: 100%; background: white; border: 1px solid #ccc; max-height: 200px; overflow-y: auto; z-index: 10; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
         .sku-option { padding: 12px; cursor: pointer; border-bottom: 1px solid #eee; font-size: 16px; }
         .sku-option:hover { background: #f0f0f0; }
 
@@ -58,82 +52,76 @@
         .modal-content { background: white; padding: 20px; border-radius: 10px; width: 90%; max-width: 400px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
         
         /* Кнопки */
-        .btn-green { background: #27ae60; }
-        .btn-red { background: #c0392b; }
-        .btn-blue { background: #2980b9; }
-        .btn-orange { background: #e67e22; }
+        .btn-green { background: #27ae60; } .btn-red { background: #c0392b; }
+        .btn-blue { background: #2980b9; } .btn-orange { background: #e67e22; }
+
+        /* КРАСИВЫЕ ВСПЛЫВАЮЩИЕ УВЕДОМЛЕНИЯ (Toast) */
+        #toastContainer { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 2000; display: flex; flex-direction: column; gap: 10px; width: 90%; max-width: 400px; pointer-events: none; }
+        .toast { padding: 15px; border-radius: 8px; color: white; font-weight: bold; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.15); opacity: 0; transform: translateY(20px); transition: all 0.3s ease; }
+        .toast.show { opacity: 1; transform: translateY(0); }
+        .toast.success { background: #2ecc71; }
+        .toast.error { background: #e74c3c; }
     </style>
 </head>
 <body>
 
 <div class="app-container">
-    <!-- ШАПКА -->
     <div class="header">
         <button class="back-btn" id="backBtn" onclick="showMainMenu()">← Назад</button>
         <h2 id="screenTitle">Склад</h2>
     </div>
 
-    <!-- ГЛАВНОЕ МЕНЮ -->
+    <!-- МЕНЮ -->
     <div id="screen-menu" class="screen active">
         <div class="menu-list">
             <button class="menu-btn m1" onclick="switchScreen('screen-receive', 'Приёмка')">Приёмка</button>
             <button class="menu-btn m2" onclick="switchScreen('screen-shipment', 'Отгрузка')">Отгрузка</button>
-            <button class="menu-btn m3" onclick="switchScreen('screen-move', 'Перемещение по ячейкам')">Перемещение по ячейкам</button>
+            <button class="menu-btn m3" onclick="switchScreen('screen-move', 'Перемещение')">Перемещение по ячейкам</button>
             <button class="menu-btn m4" onclick="switchScreen('screen-inventory', 'Инвентаризация')">Инвентаризация</button>
         </div>
     </div>
 
-    <!-- ЭКРАН: ПРИЕМКА -->
+    <!-- ПРИЕМКА -->
     <div id="screen-receive" class="screen">
         <input type="text" id="rec_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
-        
         <div class="operation-box">
-            <h4>Принять товар в ячейку</h4>
+            <h4>Принять товар</h4>
             <p>Ячейка: <b id="rec_cellAddr" style="color: #e67e22;">Не выбрана</b></p>
-            
             <label>Артикул:</label>
             <div class="sku-search-container">
-                <input type="text" id="rec_skuSearch" placeholder="Введите или выберите SKU..." autocomplete="off">
+                <input type="text" id="rec_skuSearch" placeholder="Поиск SKU..." autocomplete="off">
                 <div id="rec_skuDropdown" class="hidden"></div>
             </div>
             <input type="hidden" id="rec_selectedSku" value="">
-
             <label>Количество:</label>
-            <input type="number" id="rec_qty" placeholder="Введите кол-во" min="1">
-            
+            <input type="number" id="rec_qty" placeholder="Кол-во" min="1">
             <button class="btn-green" onclick="doReceive()">Принять на склад</button>
         </div>
     </div>
 
-    <!-- ЭКРАН: ОТГРУЗКА (РАСХОД) -->
+    <!-- ОТГРУЗКА -->
     <div id="screen-shipment" class="screen">
         <input type="text" id="ship_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
-        
         <div class="operation-box">
-            <h4>Отгрузить товар из ячейки</h4>
+            <h4>Отгрузить товар</h4>
             <p>Ячейка: <b id="ship_cellAddr" style="color: #c0392b;">Не выбрана</b></p>
-            
             <div id="ship_itemsList"></div>
-
             <div id="ship_actionPanel" style="opacity: 0.5; pointer-events: none;">
                 <p>Выбран: <b id="ship_selectedItemText">Ничего</b></p>
                 <label>Количество:</label>
-                <input type="number" id="ship_qty" placeholder="Введите кол-во" min="1">
+                <input type="number" id="ship_qty" placeholder="Кол-во" min="1">
                 <button class="btn-red" onclick="doShipment()">Отгрузить</button>
             </div>
         </div>
     </div>
 
-    <!-- ЭКРАН: ПЕРЕМЕЩЕНИЕ -->
+    <!-- ПЕРЕМЕЩЕНИЕ -->
     <div id="screen-move" class="screen">
-        <input type="text" id="mov_scanner" class="scanner-input" placeholder="Отсканируйте ячейку-ИСТОЧНИК..." autocomplete="off">
-        
+        <input type="text" id="mov_scanner" class="scanner-input" placeholder="Отсканируйте ИСТОЧНИК..." autocomplete="off">
         <div class="operation-box">
             <h4>Переместить товар</h4>
             <p>Источник: <b id="mov_cellAddr" style="color: #2980b9;">Не выбран</b></p>
-            
             <div id="mov_itemsList"></div>
-
             <div id="mov_actionPanel" style="opacity: 0.5; pointer-events: none;">
                 <p>Выбран: <b id="mov_selectedItemText">Ничего</b></p>
                 <button class="btn-blue" onclick="openMoveModal()">Переместить</button>
@@ -141,73 +129,81 @@
         </div>
     </div>
 
-    <!-- ЭКРАН: ИНВЕНТАРИЗАЦИЯ -->
+    <!-- ИНВЕНТАРИЗАЦИЯ -->
     <div id="screen-inventory" class="screen">
         <input type="text" id="inv_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
-        
         <div class="operation-box">
-            <h4>Содержимое ячейки</h4>
+            <h4>Содержимое</h4>
             <p>Ячейка: <b id="inv_cellAddr" style="color: #f39c12;">Не выбрана</b></p>
-            <div id="inv_itemsList" style="margin-top: 15px;">
-                <p style="color: #666;">Отсканируйте ячейку для просмотра...</p>
-            </div>
+            <div id="inv_itemsList"><p style="color: #666;">Нет данных...</p></div>
         </div>
     </div>
-
 </div>
 
-<!-- МОДАЛЬНОЕ ОКНО ПЕРЕМЕЩЕНИЯ -->
+<!-- МОДАЛЬНОЕ ОКНО -->
 <div id="moveModal" class="hidden">
     <div class="modal-content">
         <h3 style="text-align: center; margin-top: 0;">Перемещение</h3>
         <p style="text-align: center; font-size: 14px; color: #666;">
             Товар: <b id="modalSkuName"></b><br>В наличии: <b id="modalMaxQty"></b>
         </p>
-        
-        <label>Количество к перемещению:</label>
-        <input type="number" id="modalMoveQty" placeholder="Введите кол-во" min="1">
-        
+        <label>Сколько переместить?</label>
+        <input type="number" id="modalMoveQty" placeholder="Кол-во" min="1">
         <p style="font-weight: bold; margin-top: 15px; margin-bottom: 5px;">Куда переместить?</p>
-        <p style="font-size: 12px; color: #666; margin-top: 0;">Отсканируйте НОВУЮ ячейку:</p>
-        <input type="text" id="modalTargetAddress" placeholder="Ожидание сканирования..." autocomplete="off" style="border: 3px solid #e67e22;">
-        
+        <input type="text" id="modalTargetAddress" placeholder="Жду сканирования..." autocomplete="off" style="border: 3px solid #e67e22;">
         <div style="display: flex; gap: 10px; margin-top: 15px;">
             <button style="background: #95a5a6;" onclick="closeMoveModal()">Отмена</button>
-            <button class="btn-orange" onclick="confirmMove()">Подтвердить</button>
+            <button class="btn-orange" id="btnConfirmMove" onclick="confirmMove()">Подтвердить</button>
         </div>
     </div>
 </div>
 
+<!-- КОНТЕЙНЕР ДЛЯ УВЕДОМЛЕНИЙ -->
+<div id="toastContainer"></div>
+
 <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycby9aASGBY0RBH3VZQ9K2f7Cz32MUfU2ZxIasxTus-xl5IduMRc9pkWdJiPpORpdF8yx/exec'; // !!! ВСТАВЬТЕ ВАШ URL ИЗ APPS SCRIPT !!!
+    const API_URL = 'https://script.google.com/macros/s/AKfycby9aASGBY0RBH3VZQ9K2f7Cz32MUfU2ZxIasxTus-xl5IduMRc9pkWdJiPpORpdF8yx/exec'; // !!! ВСТАВЬТЕ ВАШ URL !!!
     
     let allSkus = [];
-    let activeScannerId = 'rec_scanner'; // ID текущего активного поля сканера
-
-    // Данные для перемещения
+    let activeScannerId = 'rec_scanner';
     let moveSourceAddress = '';
     let moveSelectedItem = null;
+    let shipSelectedItem = null;
 
     // =====================================================================
-    // НАВИГАЦИЯ И СМЕНА ЭКРАНОВ
+    // 🔥 КРАСИВЫЕ УВЕДОМЛЕНИЯ ВМЕСТО ALERT()
+    // =====================================================================
+    function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        toast.innerText = message;
+        container.appendChild(toast);
+        
+        // Анимация появления
+        setTimeout(() => toast.classList.add('show'), 10);
+        
+        // Удаление через 3 секунды
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 300);
+        }, 3000);
+    }
+
+    // =====================================================================
+    // НАВИГАЦИЯ
     // =====================================================================
     function switchScreen(screenId, title) {
-        // Скрываем все экраны
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-        // Показываем нужный
         document.getElementById(screenId).classList.add('active');
-        
-        // Настраиваем шапку
         document.getElementById('screenTitle').innerText = title;
         document.getElementById('backBtn').style.display = 'block';
         
-        // Определяем активное поле сканера для этого экрана
         if (screenId === 'screen-receive') activeScannerId = 'rec_scanner';
         else if (screenId === 'screen-shipment') activeScannerId = 'ship_scanner';
         else if (screenId === 'screen-move') activeScannerId = 'mov_scanner';
         else if (screenId === 'screen-inventory') activeScannerId = 'inv_scanner';
 
-        // Ставим фокус
         document.getElementById(activeScannerId).focus();
         document.getElementById(activeScannerId).value = '';
     }
@@ -217,21 +213,19 @@
         document.getElementById('screen-menu').classList.add('active');
         document.getElementById('screenTitle').innerText = 'Склад';
         document.getElementById('backBtn').style.display = 'none';
-        activeScannerId = null; // Сканер на главном экране отключен
+        activeScannerId = null;
     }
 
     // =====================================================================
-    // ОБРАБОТКА СКАНИРОВАНИЯ (Глобальный перехват)
+    // СКАНИРОВАНИЕ
     // =====================================================================
     document.addEventListener('change', function(e) {
         if (e.target.classList.contains('scanner-input')) {
             const address = e.target.value.trim();
-            e.target.value = ''; // Очищаем поле
-            e.target.focus(); // Возвращаем фокус
-            
+            e.target.value = ''; 
+            e.target.focus(); 
             if (!address) return;
 
-            // В зависимости от того, на каком экране мы находимся
             if (e.target.id === 'rec_scanner') {
                 document.getElementById('rec_cellAddr').innerText = address;
                 document.getElementById('rec_cellAddr').dataset.address = address;
@@ -254,18 +248,18 @@
 
     // Возврат фокуса при кликах по пустому месту
     document.body.addEventListener('click', function(e) {
-        if (!activeScannerId) return; // Если мы в главном меню - не перебиваем
-        if (!document.getElementById('moveModal').classList.contains('hidden')) return; // Если открыто модальное окно
+        if (!activeScannerId) return; 
+        if (!document.getElementById('moveModal').classList.contains('hidden')) return; 
 
+        // Если кликнули по форме или выпадающему списку - не перебиваем
         if (['INPUT', 'BUTTON', 'SELECT', 'OPTION'].includes(e.target.tagName) || e.target.closest('.sku-option')) {
-            return; // Не перебиваем клики по формам
+            return; 
         }
-        
         document.getElementById(activeScannerId).focus();
     });
 
     // =====================================================================
-    // ЛОГИКА: ПРИЕМКА
+    // ПРИЕМКА
     // =====================================================================
     function loadNomenclature() {
         fetch(`${API_URL}?action=getNomenclature`)
@@ -274,7 +268,6 @@
             .catch(err => console.error(err));
     }
 
-    // Автокомплит
     document.getElementById('rec_skuSearch').addEventListener('input', function() {
         const query = this.value.trim().toLowerCase();
         const dropdown = document.getElementById('rec_skuDropdown');
@@ -285,7 +278,7 @@
         const filtered = allSkus.filter(item => item.sku.toLowerCase().includes(query));
         if (filtered.length === 0) {
             dropdown.classList.add('hidden');
-            document.getElementById('rec_selectedSku').value = this.value.trim(); // Ручной ввод
+            document.getElementById('rec_selectedSku').value = this.value.trim(); 
             return;
         }
 
@@ -298,7 +291,8 @@
                 document.getElementById('rec_skuSearch').value = item.sku;
                 document.getElementById('rec_selectedSku').value = item.sku;
                 dropdown.classList.add('hidden');
-                document.getElementById('rec_qty').focus();
+                // Возвращаем фокус на сканер, чтобы не выезжала клавиатура
+                document.getElementById(activeScannerId).focus();
             };
             dropdown.appendChild(div);
         });
@@ -310,28 +304,26 @@
         const sku = document.getElementById('rec_selectedSku').value.trim();
         const qty = Number(document.getElementById('rec_qty').value);
 
-        if (!address) return alert('Сначала отсканируйте ячейку!');
-        if (!sku) return alert('Выберите артикул!');
-        if (!qty || qty <= 0) return alert('Введите количество!');
+        if (!address) return showToast('Отсканируйте ячейку!', 'error');
+        if (!sku) return showToast('Выберите артикул!', 'error');
+        if (!qty || qty <= 0) return showToast('Введите количество!', 'error');
 
         fetch(`${API_URL}?action=update&address=${encodeURIComponent(address)}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=add`)
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
-                    alert('Товар успешно принят!');
+                    showToast('Товар успешно принят!', 'success');
                     document.getElementById('rec_qty').value = '';
                     document.getElementById('rec_skuSearch').value = '';
                     document.getElementById('rec_selectedSku').value = '';
                     document.getElementById(activeScannerId).focus();
-                } else { alert('Ошибка: ' + data.error); }
+                } else { showToast('Ошибка: ' + data.error, 'error'); }
             });
     }
 
     // =====================================================================
-    // ЛОГИКА: ОТГРУЗКА
+    // ОТГРУЗКА
     // =====================================================================
-    let shipSelectedItem = null;
-
     function loadItemsForShipment(address) {
         const listDiv = document.getElementById('ship_itemsList');
         const panel = document.getElementById('ship_actionPanel');
@@ -358,6 +350,8 @@
                         shipSelectedItem = item;
                         panel.style.opacity = '1'; panel.style.pointerEvents = 'auto';
                         document.getElementById('ship_selectedItemText').innerText = item.sku;
+                        // ВОЗВРАЩАЕМ ФОКУС НА СКАНЕР, ЧТОБЫ НЕ ВЫЕЗЖАЛА КЛАВИАТУРА
+                        document.getElementById(activeScannerId).focus();
                     };
                     listDiv.appendChild(card);
                 });
@@ -368,22 +362,22 @@
         const address = document.getElementById('ship_cellAddr').innerText;
         const qty = Number(document.getElementById('ship_qty').value);
 
-        if (!shipSelectedItem) return alert('Выберите товар из списка!');
-        if (!qty || qty <= 0) return alert('Введите количество!');
+        if (!shipSelectedItem) return showToast('Выберите товар!', 'error');
+        if (!qty || qty <= 0) return showToast('Введите количество!', 'error');
 
         fetch(`${API_URL}?action=update&address=${encodeURIComponent(address)}&sku=${encodeURIComponent(shipSelectedItem.sku)}&qty=${qty}&type=remove`)
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
-                    alert('Успешно отгружено!');
+                    showToast('Успешно отгружено!', 'success');
                     document.getElementById('ship_qty').value = '';
-                    loadItemsForShipment(address); // Обновляем список
-                } else { alert('Ошибка: ' + data.error); }
+                    loadItemsForShipment(address);
+                } else { showToast('Ошибка: ' + data.error, 'error'); }
             });
     }
 
     // =====================================================================
-    // ЛОГИКА: ПЕРЕМЕЩЕНИЕ
+    // ПЕРЕМЕЩЕНИЕ
     // =====================================================================
     function loadItemsForMove(address) {
         const listDiv = document.getElementById('mov_itemsList');
@@ -411,37 +405,37 @@
                         moveSelectedItem = item;
                         panel.style.opacity = '1'; panel.style.pointerEvents = 'auto';
                         document.getElementById('mov_selectedItemText').innerText = item.sku;
+                        // ВОЗВРАЩАЕМ ФОКУС НА СКАНЕР
+                        document.getElementById(activeScannerId).focus();
                     };
                     listDiv.appendChild(card);
                 });
             });
     }
 
-    // Открытие модального окна
     function openMoveModal() {
-        if (!moveSelectedItem) return alert('Выберите товар!');
+        if (!moveSelectedItem) return showToast('Выберите товар!', 'error');
         
         document.getElementById('modalSkuName').innerText = moveSelectedItem.sku;
         document.getElementById('modalMaxQty').innerText = moveSelectedItem.qty + ' шт.';
-        document.getElementById('modalMoveQty').value = ''; // Очищаем поле
+        document.getElementById('modalMoveQty').value = '';
         document.getElementById('modalTargetAddress').value = '';
         document.getElementById('modalTargetAddress').style.border = "3px solid #e67e22";
         
         document.getElementById('moveModal').classList.remove('hidden');
-        // Фокус сразу на ввод количества, так как сканировать пока нечего
+        // Ставим фокус на количество (клавиатура выедет, но тут она нужна для ввода)
         document.getElementById('modalMoveQty').focus();
     }
 
     function closeMoveModal() {
         document.getElementById('moveModal').classList.add('hidden');
-        document.getElementById(activeScannerId).focus(); // Возвращаем фокус
+        document.getElementById(activeScannerId).focus(); // Прячем клавиатуру
     }
 
-    // Сканирование внутри модального окна
     document.getElementById('modalTargetAddress').addEventListener('change', function() {
         if (this.value.trim()) {
-            this.style.border = "3px solid #27ae60"; // Зеленый при успехе
-            this.blur(); // Прячем клавиатуру
+            this.style.border = "3px solid #27ae60";
+            this.blur(); // Прячем клавиатуру после сканирования адреса
         }
     });
 
@@ -449,38 +443,36 @@
         const target = document.getElementById('modalTargetAddress').value.trim();
         const qty = Number(document.getElementById('modalMoveQty').value);
 
-        if (!qty || qty <= 0) return alert('Введите количество!');
-        if (qty > moveSelectedItem.qty) return alert('Нельзя переместить больше, чем есть в ячейке!');
-        if (!target) return alert('Отсканируйте ячейку назначения!');
+        if (!qty || qty <= 0) return showToast('Введите количество!', 'error');
+        if (qty > moveSelectedItem.qty) return showToast('В ячейке нет столько товара!', 'error');
+        if (!target) return showToast('Отсканируйте ячейку назначения!', 'error');
 
-        const btn = document.querySelector('#moveModal .btn-orange');
+        const btn = document.getElementById('btnConfirmMove');
         btn.disabled = true; btn.innerText = 'Ждите...';
 
-        // 1. Списываем из источника
         fetch(`${API_URL}?action=update&address=${encodeURIComponent(moveSourceAddress)}&sku=${encodeURIComponent(moveSelectedItem.sku)}&qty=${qty}&type=remove`)
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
-                    // 2. Добавляем в цель
                     return fetch(`${API_URL}?action=update&address=${encodeURIComponent(target)}&sku=${encodeURIComponent(moveSelectedItem.sku)}&qty=${qty}&type=add`);
                 } else { throw new Error('Ошибка списания: ' + data.error); }
             })
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
-                    alert(`Успешно перемещено ${qty} шт. в ${target}`);
+                    showToast(`Перемещено ${qty} шт. в ${target}`, 'success');
                     closeMoveModal();
-                    loadItemsForMove(moveSourceAddress); // Обновляем список источника
-                } else { alert('Ошибка добавления: ' + data.error); }
+                    loadItemsForMove(moveSourceAddress);
+                } else { showToast('Ошибка добавления: ' + data.error, 'error'); }
             })
-            .catch(err => alert(err.message))
+            .catch(err => showToast(err.message, 'error'))
             .finally(() => {
                 btn.disabled = false; btn.innerText = 'Подтвердить';
             });
     }
 
     // =====================================================================
-    // ЛОГИКА: ИНВЕНТАРИЗАЦИЯ (Просто просмотр)
+    // ИНВЕНТАРИЗАЦИЯ
     // =====================================================================
     function loadItemsForInventory(address) {
         const listDiv = document.getElementById('inv_itemsList');
@@ -508,24 +500,18 @@
     }
 
     // =====================================================================
-    // ИНИЦИАЛИЗАЦИЯ И "СТОРОЖЕВОЙ ТАЙМЕР"
+    // ИНИЦИАЛИЗАЦИЯ
     // =====================================================================
     window.onload = function() {
         showMainMenu();
         loadNomenclature();
     };
 
-    // Поддержание активности и фокуса
     setInterval(function() {
-        // Пинг сервера
-        fetch(`${API_URL}?action=ping`).catch(e => console.log('Ping error'));
-
-        // Если мы в меню - фокус не нужен
+        fetch(`${API_URL}?action=ping`).catch(e => console.log('Ping'));
         if (!activeScannerId) return;
-        // Если открыто модальное окно - не трогаем
         if (!document.getElementById('moveModal').classList.contains('hidden')) return;
         
-        // Если фокус потерян и мы не вводим текст вручную
         const activeEl = document.activeElement;
         if (activeEl.tagName !== 'INPUT' && activeEl.tagName !== 'BUTTON') {
             document.getElementById(activeScannerId).focus();
