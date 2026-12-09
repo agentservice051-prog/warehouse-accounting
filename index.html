@@ -151,36 +151,38 @@
                 .catch(err => alert('Ошибка API: ' + err));
         }
 
-        // 1. СЛУШАЕМ СОБЫТИЕ CHANGE (Сканер нажал Enter, ввод завершен)
+        // 1. СЛУШАЕМ СОБЫТИЕ CHANGE
         scannerInput.addEventListener('change', function() {
             const address = this.value.trim();
             if (address) {
                 processScannedAddress(address);
             }
-            this.value = ''; // Очищаем поле для следующего сканирования
-            this.focus();    // Сразу возвращаем фокус
+            this.value = ''; 
+            this.focus();    
         });
 
-        // 2. НАДЕЖНЫЙ ВОЗВРАТ ФОКУСА
-        // Если фокус ушел (например, вы кликнули на пустое место), возвращаем его обратно
-        scannerInput.addEventListener('blur', function() {
-            // Небольшая задержка, чтобы дать сработать другим кликам (например, на кнопку)
-            setTimeout(() => {
-                // Если не открыто модальное окно, возвращаем фокус
-                if (moveModal.classList.contains('hidden')) {
-                    this.focus();
-                }
-            }, 100);
+        // 2. УМНЫЙ ВОЗВРАТ ФОКУСА
+        // Возвращаем фокус только если мы находимся не в модальном окне
+        // и не кликнули по полю ввода/списку/кнопке.
+        document.body.addEventListener('click', function(e) {
+            // Если открыто модальное окно, ничего не делаем
+            if (!moveModal.classList.contains('hidden')) return;
+
+            // Если кликнули по интерактивному элементу (список, поле ввода, кнопка), не перебиваем фокус
+            if (['INPUT', 'SELECT', 'BUTTON', 'OPTION'].includes(e.target.tagName)) {
+                return;
+            }
+            
+            // Иначе возвращаем фокус на сканер
+            scannerInput.focus();
         });
 
         // 3. СЛУШАЕМ ВВОД В МОДАЛЬНОМ ОКНЕ
         targetAddressInput.addEventListener('change', function() {
             const target = this.value.trim();
             if (target) {
-                // Как только отсканировали, делаем рамку зеленой
                 this.style.border = "3px solid #4CAF50";
-                // Убираем фокус с поля, чтобы клавиатура Android не перекрывала кнопку "Подтвердить"
-                this.blur(); 
+                this.blur(); // Убираем фокус, чтобы клавиатура не перекрывала кнопки
             }
         });
 
@@ -204,8 +206,8 @@
                 .then(data => {
                     if (data.success) {
                         alert('Успешно!');
-                        processScannedAddress(currentAddress); // Обновляем данные на экране
-                        scannerInput.focus(); // Возвращаем фокус на сканер
+                        processScannedAddress(currentAddress); 
+                        scannerInput.focus(); 
                     } else {
                         alert('Ошибка: ' + data.error);
                     }
@@ -225,7 +227,7 @@
             targetAddressInput.style.border = "3px solid #FF9800";
             
             moveModal.classList.remove('hidden');
-            targetAddressInput.focus(); // Фокус на поле ввода адреса назначения
+            targetAddressInput.focus(); 
         }
 
         function closeMoveModal() {
@@ -243,12 +245,10 @@
 
             targetAddressInput.disabled = true;
 
-            // 1. Списываем со старой ячейки
             fetch(`${API_URL}?action=update&address=${encodeURIComponent(currentAddress)}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=remove`)
                 .then(res => res.json())
                 .then(data => {
                     if (data.success) {
-                        // 2. Добавляем в новую
                         return fetch(`${API_URL}?action=update&address=${encodeURIComponent(target)}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=add`);
                     } else {
                         throw new Error('Не удалось списать: ' + data.error);
@@ -259,7 +259,7 @@
                     if (data.success) {
                         alert(`Успешно перемещено в ${target}!`);
                         closeMoveModal();
-                        processScannedAddress(currentAddress); // Обновляем экран
+                        processScannedAddress(currentAddress); 
                     } else {
                         alert('Ошибка при добавлении: ' + data.error);
                     }
@@ -274,12 +274,6 @@
         // При загрузке страницы принудительно ставим курсор в поле сканера
         window.onload = function() {
             scannerInput.focus();
-            // Принудительный фокус при каждом клике на страницу (кроме формы)
-            document.body.addEventListener('click', function(e) {
-                if (!['INPUT', 'SELECT', 'BUTTON'].includes(e.target.tagName) && moveModal.classList.contains('hidden')) {
-                    scannerInput.focus();
-                }
-            });
         };
     </script>
 </body>
