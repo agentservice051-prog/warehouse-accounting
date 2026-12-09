@@ -10,18 +10,31 @@
         .app-container { max-width: 600px; margin: 0 auto; min-height: 100vh; background: #ecf0f1; display: flex; flex-direction: column; position: relative; }
         
         /* Шапка */
-        .header { background: #34495e; color: white; padding: 10px 15px; display: flex; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); position: sticky; top: 0; z-index: 100; }
-        .header h2 { margin: 0; font-size: 18px; flex-grow: 1; text-align: center; padding-right: 60px; /* Компенсация кнопки */ }
+        .header { background: #34495e; color: white; padding: 10px 15px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); position: sticky; top: 0; z-index: 100; min-height: 44px; }
+        .header h2 { margin: 0; font-size: 18px; text-align: center; }
         
-        /* Маленькая кнопка Назад */
-        .back-btn { background: #e67e22; color: white; border: none; padding: 6px 12px; border-radius: 4px; font-size: 14px; font-weight: bold; cursor: pointer; display: none; position: absolute; left: 15px; }
+        /* Исправленная компактная кнопка Назад */
+        .back-btn { 
+            background: #e67e22; 
+            color: white; 
+            border: none; 
+            padding: 8px 12px; 
+            border-radius: 5px; 
+            font-size: 14px; 
+            font-weight: bold; 
+            cursor: pointer; 
+            display: none; 
+            position: absolute; 
+            left: 15px; 
+            width: auto; /* Убираем ширину 100% */
+        }
         
         .screen { display: none; padding: 15px; flex-grow: 1; }
         .screen.active { display: block; }
 
         /* Главное меню */
-        .menu-list { display: flex; flex-direction: column; gap: 10px; margin-top: 15px; }
-        .menu-btn { padding: 18px; font-size: 18px; font-weight: bold; color: white; border: none; border-radius: 8px; cursor: pointer; text-align: left; box-shadow: 0 2px 4px rgba(0,0,0,0.1); transition: transform 0.1s; }
+        .menu-list { display: flex; flex-direction: column; gap: 15px; margin-top: 15px; }
+        .menu-btn { padding: 20px; font-size: 18px; font-weight: bold; color: white; border: none; border-radius: 8px; cursor: pointer; text-align: left; box-shadow: 0 2px 4px rgba(0,0,0,0.1); transition: transform 0.1s; width: 100%; }
         .menu-btn:active { transform: scale(0.98); }
         .menu-btn.m1 { background: #e67e22; } .menu-btn.m2 { background: #d35400; }
         .menu-btn.m3 { background: #2980b9; } .menu-btn.m4 { background: #f1c40f; color: #333; }
@@ -170,20 +183,20 @@
     let moveSelectedItem = null;
     let shipSelectedItem = null;
 
-    // =====================================================================
-    // 🔥 КРАСИВЫЕ УВЕДОМЛЕНИЯ ВМЕСТО ALERT()
-    // =====================================================================
+    // Скрыть клавиатуру (снять фокус со всех полей ввода)
+    function hideKeyboard() {
+        if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+            document.activeElement.blur();
+        }
+    }
+
     function showToast(message, type = 'success') {
         const container = document.getElementById('toastContainer');
         const toast = document.createElement('div');
         toast.className = `toast ${type}`;
         toast.innerText = message;
         container.appendChild(toast);
-        
-        // Анимация появления
         setTimeout(() => toast.classList.add('show'), 10);
-        
-        // Удаление через 3 секунды
         setTimeout(() => {
             toast.classList.remove('show');
             setTimeout(() => toast.remove(), 300);
@@ -204,11 +217,12 @@
         else if (screenId === 'screen-move') activeScannerId = 'mov_scanner';
         else if (screenId === 'screen-inventory') activeScannerId = 'inv_scanner';
 
-        document.getElementById(activeScannerId).focus();
-        document.getElementById(activeScannerId).value = '';
+        hideKeyboard();
+        setTimeout(() => document.getElementById(activeScannerId).focus(), 100);
     }
 
     function showMainMenu() {
+        hideKeyboard();
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         document.getElementById('screen-menu').classList.add('active');
         document.getElementById('screenTitle').innerText = 'Склад';
@@ -250,11 +264,8 @@
     document.body.addEventListener('click', function(e) {
         if (!activeScannerId) return; 
         if (!document.getElementById('moveModal').classList.contains('hidden')) return; 
-
-        // Если кликнули по форме или выпадающему списку - не перебиваем
-        if (['INPUT', 'BUTTON', 'SELECT', 'OPTION'].includes(e.target.tagName) || e.target.closest('.sku-option')) {
-            return; 
-        }
+        if (['INPUT', 'BUTTON', 'SELECT', 'OPTION'].includes(e.target.tagName) || e.target.closest('.sku-option')) return; 
+        
         document.getElementById(activeScannerId).focus();
     });
 
@@ -291,7 +302,9 @@
                 document.getElementById('rec_skuSearch').value = item.sku;
                 document.getElementById('rec_selectedSku').value = item.sku;
                 dropdown.classList.add('hidden');
-                // Возвращаем фокус на сканер, чтобы не выезжала клавиатура
+                
+                // ИСПРАВЛЕНИЕ: сначала прячем клавиатуру, потом ставим фокус на сканер
+                hideKeyboard();
                 document.getElementById(activeScannerId).focus();
             };
             dropdown.appendChild(div);
@@ -316,6 +329,7 @@
                     document.getElementById('rec_qty').value = '';
                     document.getElementById('rec_skuSearch').value = '';
                     document.getElementById('rec_selectedSku').value = '';
+                    hideKeyboard();
                     document.getElementById(activeScannerId).focus();
                 } else { showToast('Ошибка: ' + data.error, 'error'); }
             });
@@ -350,7 +364,9 @@
                         shipSelectedItem = item;
                         panel.style.opacity = '1'; panel.style.pointerEvents = 'auto';
                         document.getElementById('ship_selectedItemText').innerText = item.sku;
-                        // ВОЗВРАЩАЕМ ФОКУС НА СКАНЕР, ЧТОБЫ НЕ ВЫЕЗЖАЛА КЛАВИАТУРА
+                        
+                        // ИСПРАВЛЕНИЕ: Прячем клавиатуру и возвращаем фокус сканеру
+                        hideKeyboard();
                         document.getElementById(activeScannerId).focus();
                     };
                     listDiv.appendChild(card);
@@ -405,7 +421,9 @@
                         moveSelectedItem = item;
                         panel.style.opacity = '1'; panel.style.pointerEvents = 'auto';
                         document.getElementById('mov_selectedItemText').innerText = item.sku;
-                        // ВОЗВРАЩАЕМ ФОКУС НА СКАНЕР
+                        
+                        // ИСПРАВЛЕНИЕ: Прячем клавиатуру и возвращаем фокус сканеру
+                        hideKeyboard();
                         document.getElementById(activeScannerId).focus();
                     };
                     listDiv.appendChild(card);
@@ -423,19 +441,19 @@
         document.getElementById('modalTargetAddress').style.border = "3px solid #e67e22";
         
         document.getElementById('moveModal').classList.remove('hidden');
-        // Ставим фокус на количество (клавиатура выедет, но тут она нужна для ввода)
         document.getElementById('modalMoveQty').focus();
     }
 
     function closeMoveModal() {
         document.getElementById('moveModal').classList.add('hidden');
-        document.getElementById(activeScannerId).focus(); // Прячем клавиатуру
+        hideKeyboard();
+        document.getElementById(activeScannerId).focus();
     }
 
     document.getElementById('modalTargetAddress').addEventListener('change', function() {
         if (this.value.trim()) {
             this.style.border = "3px solid #27ae60";
-            this.blur(); // Прячем клавиатуру после сканирования адреса
+            hideKeyboard();
         }
     });
 
@@ -499,9 +517,6 @@
             });
     }
 
-    // =====================================================================
-    // ИНИЦИАЛИЗАЦИЯ
-    // =====================================================================
     window.onload = function() {
         showMainMenu();
         loadNomenclature();
