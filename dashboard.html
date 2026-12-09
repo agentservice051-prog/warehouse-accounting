@@ -61,6 +61,13 @@
         /* Спиннер загрузки */
         .loader { border: 3px solid #f3f3f3; border-top: 3px solid var(--primary); border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; display: inline-block; vertical-align: middle; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Стили для сгруппированной топологии */
+        .topo-group { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 15px; background: #fff; overflow: hidden; }
+        .topo-header { background: #eef2f5; padding: 10px 15px; font-weight: bold; font-size: 16px; color: var(--primary); border-bottom: 1px solid var(--border); }
+        .topo-items { padding: 0; margin: 0; list-style: none; }
+        .topo-item { display: flex; justify-content: space-between; padding: 10px 15px; border-bottom: 1px solid #f0f0f0; }
+        .topo-item:last-child { border-bottom: none; }
     </style>
 </head>
 <body>
@@ -107,27 +114,25 @@
     <!-- ВКЛАДКА: ТОПОЛОГИЯ -->
     <div id="tab-topo" class="tab-content">
         <div class="panel">
-            <h3>Поиск по артикулу</h3>
+            <h3>Быстрый поиск</h3>
+            
             <div class="form-row">
-                <input type="text" id="topo_find_sku" placeholder="Введите артикул, чтобы узнать, где он лежит..." autocomplete="off">
-                <button onclick="findSkuLocation()" style="background: var(--primary);">Найти</button>
+                <input type="text" id="topo_find_sku" placeholder="Поиск по артикулу (где лежит)..." autocomplete="off">
+                <button onclick="findSkuLocation()" style="background: var(--primary);">Найти SKU</button>
             </div>
+            
+            <div class="form-row" style="margin-top: 10px;">
+                <input type="text" id="topo_find_address" placeholder="Поиск по адресу (что лежит в ячейке)..." autocomplete="off">
+                <button onclick="findAddressContent()" style="background: var(--success);">Найти ячейку</button>
+            </div>
+
             <div id="topo_find_result" style="margin-top: 15px;"></div>
         </div>
+        
         <div class="panel">
-            <h3>Топология склада (все занятые ячейки)</h3>
+            <h3>Топология склада (сгруппировано по ячейкам)</h3>
             <div id="topo_loader" style="display: none;"><span class="loader"></span> Загрузка...</div>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Адрес ячейки</th>
-                        <th>Артикул</th>
-                        <th>Название</th>
-                        <th>Количество</th>
-                    </tr>
-                </thead>
-                <tbody id="topo_table_body"></tbody>
-            </table>
+            <div id="topo_grouped_list"></div>
         </div>
     </div>
 
@@ -241,31 +246,46 @@
             .then(res => res.json())
             .then(data => {
                 allTopology = data;
-                renderTopologyTable(allTopology);
+                renderGroupedTopology(allTopology);
                 document.getElementById('topo_loader').style.display = 'none';
             })
             .catch(err => console.error('Ошибка загрузки топологии', err));
     }
 
-    function renderTopologyTable(items) {
-        const tbody = document.getElementById('topo_table_body');
-        tbody.innerHTML = '';
-        if (items.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #999;">Склад пуст</td></tr>';
+    // Отрисовка сгруппированной топологии
+    function renderGroupedTopology(groupedData) {
+        const container = document.getElementById('topo_grouped_list');
+        container.innerHTML = '';
+
+        if (groupedData.length === 0) {
+            container.innerHTML = '<p style="text-align: center; color: #999;">Склад пуст</p>';
             return;
         }
-        items.forEach(item => {
-            tbody.innerHTML += `
-                <tr>
-                    <td style="font-weight: bold; color: var(--primary);">${item.address}</td>
-                    <td><b>${item.sku}</b></td>
-                    <td>${item.name || '—'}</td>
-                    <td style="font-weight: bold; color: var(--success);">${item.qty} шт.</td>
-                </tr>
-            `;
+
+        groupedData.forEach(group => {
+            let html = `<div class="topo-group">
+                            <div class="topo-header">Ячейка: ${group.address}</div>
+                            <div class="topo-items">`;
+            
+            group.items.forEach(item => {
+                let name = item.name && item.name !== 'Название (заполнить)' ? item.name : '—';
+                html += `<div class="topo-item">
+                            <div>
+                                <b style="font-size: 15px;">${item.sku}</b><br>
+                                <span style="font-size: 13px; color: #666;">${name}</span>
+                            </div>
+                            <div style="font-weight: bold; color: var(--success); font-size: 16px; align-self: center;">
+                                ${item.qty} шт.
+                            </div>
+                         </div>`;
+            });
+            
+            html += `</div></div>`;
+            container.innerHTML += html;
         });
     }
 
+    // Поиск по артикулу (Где лежит?)
     function findSkuLocation() {
         const sku = document.getElementById('topo_find_sku').value.trim();
         const resultDiv = document.getElementById('topo_find_result');
@@ -280,7 +300,7 @@
                     resultDiv.innerHTML = '<p style="color: var(--danger); font-weight: bold;">Артикул не найден ни в одной ячейке.</p>';
                     return;
                 }
-                let html = `<p style="margin-bottom: 10px;">Найдено в <b>${data.length}</b> ячейках:</p>`;
+                let html = `<p style="margin-bottom: 10px;">Артикул <b>${sku}</b> найден в <b>${data.length}</b> ячейках:</p>`;
                 html += `<table style="margin-top: 0;"><thead><tr><th>Адрес ячейки</th><th>Количество</th></tr></thead><tbody>`;
                 data.forEach(item => {
                     html += `<tr><td style="font-weight: bold; color: var(--primary);">${item.address}</td><td style="font-weight: bold; color: var(--success);">${item.qty} шт.</td></tr>`;
@@ -288,6 +308,40 @@
                 html += `</tbody></table>`;
                 resultDiv.innerHTML = html;
             });
+    }
+
+    // Поиск по ячейке (Что лежит внутри?)
+    function findAddressContent() {
+        const address = document.getElementById('topo_find_address').value.trim().toLowerCase();
+        const resultDiv = document.getElementById('topo_find_result');
+        if (!address) return;
+
+        // Ищем в уже загруженном массиве allTopology
+        const foundGroup = allTopology.find(g => g.address.toLowerCase() === address);
+
+        if (!foundGroup) {
+            resultDiv.innerHTML = '<p style="color: var(--danger); font-weight: bold;">Ячейка пуста или не найдена.</p>';
+            return;
+        }
+
+        let html = `<p style="margin-bottom: 10px;">Содержимое ячейки <b>${foundGroup.address}</b>:</p>`;
+        html += `<div class="topo-group"><div class="topo-items">`;
+        
+        foundGroup.items.forEach(item => {
+            let name = item.name && item.name !== 'Название (заполнить)' ? item.name : '—';
+            html += `<div class="topo-item">
+                        <div>
+                            <b style="font-size: 15px;">${item.sku}</b><br>
+                            <span style="font-size: 13px; color: #666;">${name}</span>
+                        </div>
+                        <div style="font-weight: bold; color: var(--success); font-size: 16px; align-self: center;">
+                            ${item.qty} шт.
+                        </div>
+                     </div>`;
+        });
+        
+        html += `</div></div>`;
+        resultDiv.innerHTML = html;
     }
 
     // =====================================================================
