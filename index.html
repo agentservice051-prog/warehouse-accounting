@@ -172,6 +172,12 @@
 <div id="cameraModal" class="modal hidden">
     <div class="modal-content" style="max-width: 350px;">
         <h3 style="text-align: center; margin-top: 0; font-size: 16px;">Сканирование камерой</h3>
+        
+        <!-- ВЫПАДАЮЩИЙ СПИСОК ДЛЯ ВЫБОРА КАМЕРЫ -->
+        <select id="cameraSelect" style="width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 14px;">
+            <option value="">Загрузка камер...</option>
+        </select>
+        
         <div id="cameraReader"></div>
         <button style="background: #95a5a6; margin-top: 10px;" onclick="closeCamera()">Закрыть</button>
     </div>
@@ -218,12 +224,12 @@
 
     let html5QrCode = null;
     let cameraTargetField = '';
+    let currentCameraId = null; // Храним текущую выбранную камеру
+    let isCameraMode = false;
 
     // =====================================================================
     // ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМА
     // =====================================================================
-    let isCameraMode = false;
-
     function toggleScanMode() {
         isCameraMode = !isCameraMode;
         const btnScanner = document.getElementById('modeBtnScanner');
@@ -241,50 +247,109 @@
     }
 
     // =====================================================================
-    // РАБОТА С КАМЕРОЙ (ИСПРАВЛЕННЫЙ ФОКУС И РАЗРЕШЕНИЕ)
+    // РАБОТА С КАМЕРОЙ (С ВЫБОРОМ УСТРОЙСТВА)
     // =====================================================================
     function openCamera(target) {
         cameraTargetField = target;
         document.getElementById('cameraModal').classList.remove('hidden');
-        
-        if (html5QrCode) {
-            try { html5QrCode.clear(); } catch(e) {}
-        }
+        const select = document.getElementById('cameraSelect');
+        select.innerHTML = '<option value="">Поиск камер...</option>';
 
+        // Если уже идет сканирование - останавливаем
+        if (html5QrCode) {
+            html5QrCode.stop().then(() => {
+                html5QrCode.clear();
+                html5QrCode = null;
+                startCameraDiscovery();
+            }).catch(e => {
+                console.log(e);
+                html5QrCode = null;
+                startCameraDiscovery();
+            });
+        } else {
+            startCameraDiscovery();
+        }
+    }
+
+    function startCameraDiscovery() {
+        Html5Qrcode.getCameras().then(devices => {
+            const select = document.getElementById('cameraSelect');
+            select.innerHTML = '';
+            
+            if (devices && devices.length) {
+                devices.forEach((device, index) => {
+                    const option = document.createElement('option');
+                    option.value = device.id;
+                    // Красивое имя: если есть label, берем его, иначе "Камера N"
+                    option.text = device.label || `Камера ${index + 1}`;
+                    select.appendChild(option);
+                });
+                
+                // Если камера уже была выбрана ранее, восстанавливаем выбор
+                if (currentCameraId && devices.some(d => d.id === currentCameraId)) {
+                    select.value = currentCameraId;
+                } else {
+                    // По умолчанию выбираем первую (обычно это основная задняя)
+                    select.value = devices[0].id;
+                }
+                
+                // Добавляем обработчик смены камеры
+                select.onchange = function() {
+                    currentCameraId = this.value;
+                    restartCameraWithId(currentCameraId);
+                };
+                
+                // Запускаем выбранную камеру
+                currentCameraId = select.value;
+                startCameraWithId(currentCameraId);
+            } else {
+                select.innerHTML = '<option value="">Камеры не найдены</option>';
+                alert("Камеры не найдены на устройстве.");
+            }
+        }).catch(err => {
+            alert("Ошибка доступа к камере. Проверьте разрешения браузера. " + err);
+            closeCamera();
+        });
+    }
+
+    function startCameraWithId(cameraId) {
+        if (!cameraId) return;
+
+        if (html5QrCode) {
+            html5QrCode.stop().then(() => {
+                document.getElementById('cameraReader').innerHTML = '';
+                html5QrCode = null;
+                initCamera(cameraId);
+            }).catch(e => console.log(e));
+        } else {
+            initCamera(cameraId);
+        }
+    }
+
+    function initCamera(cameraId) {
         html5QrCode = new Html5Qrcode("cameraReader");
         
-        // Настройки для принудительного фокуса и высокого разрешения
+        // Базовые настройки (без жесткого зума, чтобы не ломать разные камеры)
         const config = { 
             fps: 15, 
             qrbox: { width: 250, height: 250 },
             aspectRatio: 1.0,
-            // Эти параметры включают постоянный автофокус (Continuous AF)
+            // Включаем постоянный автофокус (если камера поддерживает)
             advanced: {
-                useBarCodeDetectorIfSupported: true,
-                focusMode: "continuous",
-                zoom: 1.0 // Отключаем цифровой зум, чтобы не размывало
+                focusMode: "continuous"
             }
         };
         
-        Html5Qrcode.getCameras().then(devices => {
-            if (devices && devices.length) {
-                const cameraId = devices[devices.length - 1].id;
-                html5QrCode.start(
-                    cameraId, 
-                    config,
-                    onCameraScanSuccess,
-                    onCameraScanError
-                ).catch(err => {
-                    alert("Ошибка запуска камеры: " + err);
-                    closeCamera();
-                });
-            } else {
-                alert("Камера не найдена на устройстве.");
-                closeCamera();
-            }
-        }).catch(err => {
-            alert("Ошибка доступа к камере. Проверьте разрешения в браузере. " + err);
-            closeCamera();
+        html5QrCode.start(
+            cameraId, 
+            config,
+            onCameraScanSuccess,
+            onCameraScanError
+        ).catch(err => {
+            console.error("Ошибка запуска: ", err);
+            // Если камера не запустилась, пробуем запустить без advanced настроек (на всякий случай)
+            html5QrCode.start(cameraId, { fps: 10, qrbox: 250 }, onCameraScanSuccess, onCameraScanError)
+                .catch(err2 => alert("Не удалось запустить камеру: " + err2));
         });
     }
 
@@ -313,7 +378,7 @@
     }
 
     function onCameraScanError(err) {
-        // Игнорируем ошибки поиска
+        // Игнорируем
     }
 
     function closeCamera() {
@@ -324,6 +389,17 @@
             }).catch(e => console.log(e));
         }
         document.getElementById('cameraModal').classList.add('hidden');
+    }
+
+    function restartCameraWithId(cameraId) {
+        if (html5QrCode) {
+            html5QrCode.stop().then(() => {
+                document.getElementById('cameraReader').innerHTML = '';
+                initCamera(cameraId);
+            }).catch(e => console.log(e));
+        } else {
+            initCamera(cameraId);
+        }
     }
 
     // =====================================================================
