@@ -239,7 +239,7 @@
     }
 
     // =====================================================================
-    // РАБОТА С КАМЕРОЙ (КАРДИНАЛЬНО ИСПРАВЛЕНО)
+    // РАБОТА С КАМЕРОЙ (ИСПРАВЛЕНО)
     // =====================================================================
     function openCamera(target) {
         cameraTargetField = target;
@@ -247,13 +247,20 @@
         const select = document.getElementById('cameraSelect');
         select.innerHTML = '<option value="">Поиск камер...</option>';
 
-        // Если предыдущая камера работает - жестко очищаем всё
+        // Если предыдущая камера работает - сначала останавливаем её
         if (html5QrCode) {
-            try { html5QrCode.clear(); } catch(e){}
-            html5QrCode = null;
+            html5QrCode.stop().then(() => {
+                document.getElementById('cameraReader').innerHTML = '';
+                html5QrCode = null;
+                discoverCameras();
+            }).catch(e => {
+                console.log(e);
+                html5QrCode = null;
+                discoverCameras();
+            });
+        } else {
+            discoverCameras();
         }
-
-        discoverCameras();
     }
 
     function discoverCameras() {
@@ -274,9 +281,20 @@
                 
                 select.onchange = function() {
                     currentCameraId = this.value;
-                    // Перезапуск камеры
-                    document.getElementById('cameraReader').innerHTML = '';
-                    startCamera(currentCameraId);
+                    // При смене камеры перезапускаем поток
+                    if (html5QrCode) {
+                        html5QrCode.stop().then(() => {
+                            document.getElementById('cameraReader').innerHTML = '';
+                            html5QrCode = null;
+                            startCamera(currentCameraId);
+                        }).catch(e => {
+                            console.log(e);
+                            html5QrCode = null;
+                            startCamera(currentCameraId);
+                        });
+                    } else {
+                        startCamera(currentCameraId);
+                    }
                 };
                 
                 startCamera(currentCameraId);
@@ -292,13 +310,6 @@
 
     function startCamera(cameraId) {
         if (!cameraId) return;
-        
-        // Если уже запущена - принудительно останавливаем
-        if (html5QrCode) {
-            html5QrCode.clear();
-            html5QrCode = null;
-        }
-
         html5QrCode = new Html5Qrcode("cameraReader");
         const config = { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 };
         
@@ -309,27 +320,27 @@
     }
 
     function onCameraScanSuccess(decodedText, decodedResult) {
-        // 1. МГНОВЕННО закрываем окно камеры
+        // 1. Сразу закрываем окно визуально
         document.getElementById('cameraModal').classList.add('hidden');
         
-        // 2. Полностью уничтожаем видеопоток
-        document.getElementById('cameraReader').innerHTML = '';
+        // 2. Останавливаем камеру (это может занять время)
         if (html5QrCode) {
-            try { html5QrCode.clear(); } catch(e) {}
-            html5QrCode = null;
-        }
-
-        // 3. Принудительно освобождаем камеру на устройстве (костыль для Android)
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-            navigator.mediaDevices.getUserMedia({ video: true }).then(stream => {
-                stream.getTracks().forEach(track => track.stop());
-            }).catch(e => console.log('Camera release error:', e));
+            html5QrCode.stop().then(() => {
+                document.getElementById('cameraReader').innerHTML = '';
+                html5QrCode = null;
+            }).catch(e => {
+                console.log(e);
+                document.getElementById('cameraReader').innerHTML = '';
+                html5QrCode = null;
+            });
+        } else {
+            document.getElementById('cameraReader').innerHTML = '';
         }
 
         const address = decodedText.trim();
         if (!address) return;
 
-        // 4. Передаем результат в нужное поле
+        // 3. Передаем результат с задержкой
         setTimeout(() => {
             if (cameraTargetField === 'modalTarget') {
                 const input = document.getElementById('modalTargetAddress');
@@ -341,7 +352,7 @@
                 input.value = address;
                 input.dispatchEvent(new Event('change'));
             }
-        }, 150); // Небольшая задержка для стабильности
+        }, 100);
     }
 
     function onCameraScanError(err) {
@@ -352,8 +363,9 @@
         document.getElementById('cameraModal').classList.add('hidden');
         document.getElementById('cameraReader').innerHTML = '';
         if (html5QrCode) {
-            try { html5QrCode.clear(); } catch(e) {}
-            html5QrCode = null;
+            html5QrCode.stop().then(() => {
+                html5QrCode = null;
+            }).catch(e => console.log(e));
         }
     }
 
