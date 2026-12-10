@@ -212,6 +212,7 @@
     const API_URL = 'https://script.google.com/macros/s/AKfycby9aASGBY0RBH3VZQ9K2f7Cz32MUfU2ZxIasxTus-xl5IduMRc9pkWdJiPpORpdF8yx/exec'; // !!! ВСТАВЬТЕ ВАШ URL !!!
     
     let allSkus = [];
+    let allowedAddresses = []; // Новый массив для разрешенных адресов
     let activeScannerId = 'rec_scanner';
     let moveSourceAddress = '';
     let selectedShipmentItems = [];
@@ -345,10 +346,19 @@
             } else {
                 const inputId = cameraTargetField + '_scanner';
                 const input = document.getElementById(inputId);
-                input.value = address;
-                input.focus(); // Ставим фокус на поле
+                
+                // ПРОВЕРКА: Если адрес не разрешен, показываем ошибку и не грузим данные
+                if (!allowedAddresses.includes(address)) {
+                    showToast(`Ошибка: Ячейки '${address}' не существует!`, 'error');
+                    input.value = '';
+                    input.focus();
+                    return;
+                }
 
-                // ВРУЧНУЮ вызываем логику обработки для каждого экрана
+                input.value = address;
+                input.focus(); 
+
+                // ВРУЧНУЮ вызываем логику обработки
                 if (cameraTargetField === 'rec') {
                     document.getElementById('rec_cellAddr').innerText = address;
                     document.getElementById('rec_cellAddr').dataset.address = address;
@@ -364,7 +374,6 @@
                     loadItemsForInventory(address);
                 }
                 
-                // Очищаем поле после обработки
                 setTimeout(() => { input.value = ''; }, 100);
             }
         }, 100);
@@ -487,6 +496,12 @@
             e.target.focus(); 
             if (!address) return;
 
+            // ПРОВЕРКА АДРЕСА ПЕРЕД ОБРАБОТКОЙ
+            if (!allowedAddresses.includes(address)) {
+                showToast(`Ошибка: Ячейки '${address}' не существует!`, 'error');
+                return;
+            }
+
             if (e.target.id === 'rec_scanner') {
                 document.getElementById('rec_cellAddr').innerText = address;
                 document.getElementById('rec_cellAddr').dataset.address = address;
@@ -515,6 +530,13 @@
             .then(res => res.json())
             .then(data => { allSkus = data; })
             .catch(err => console.error(err));
+    }
+
+    function loadAllowedAddresses() {
+        fetch(`${API_URL}?action=getAllowedAddresses`)
+            .then(res => res.json())
+            .then(data => { allowedAddresses = data; })
+            .catch(err => console.error('Ошибка загрузки адресов:', err));
     }
 
     document.getElementById('rec_skuSearch').addEventListener('input', function() {
@@ -825,6 +847,7 @@
     window.onload = function() {
         showMainMenu();
         loadNomenclature();
+        loadAllowedAddresses(); // Загружаем список разрешенных адресов при старте
     };
 
     setInterval(function() {
