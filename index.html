@@ -4,17 +4,29 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Складской учёт</title>
+    <!-- Подключаем библиотеку для сканирования камерой -->
+    <script src="https://unpkg.com/html5-qrcode"></script>
     <style>
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 0; margin: 0; background: #2c3e50; color: #333; }
         
         .app-container { max-width: 600px; margin: 0 auto; min-height: 100vh; background: #ecf0f1; display: flex; flex-direction: column; position: relative; }
         
         /* Шапка */
-        .header { background: #34495e; color: white; padding: 10px 15px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); position: sticky; top: 0; z-index: 100; min-height: 44px; }
-        .header h2 { margin: 0; font-size: 18px; text-align: center; }
+        .header { background: #34495e; color: white; padding: 10px 15px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 5px rgba(0,0,0,0.2); position: sticky; top: 0; z-index: 100; min-height: 44px; }
         
-        .back-btn { background: #e67e22; color: white; border: none; padding: 8px 12px; border-radius: 5px; font-size: 14px; font-weight: bold; cursor: pointer; display: none; position: absolute; left: 15px; width: auto; }
+        /* Контейнер для заголовка и переключателя */
+        .header-center { flex-grow: 1; display: flex; justify-content: center; align-items: center; gap: 15px; }
+        .header h2 { margin: 0; font-size: 18px; }
         
+        /* Кнопка Назад */
+        .back-btn { background: #e67e22; color: white; border: none; padding: 8px 12px; border-radius: 5px; font-size: 14px; font-weight: bold; cursor: pointer; display: none; width: auto; }
+        
+        /* Переключатель Сканер/Камера */
+        .mode-switch { display: flex; background: #2c3e50; border-radius: 20px; padding: 3px; cursor: pointer; border: 1px solid #1a252f; }
+        .mode-btn { padding: 4px 10px; border-radius: 15px; font-size: 12px; font-weight: bold; color: #bdc3c7; display: flex; align-items: center; gap: 5px; transition: all 0.3s; }
+        .mode-btn.active { background: #ecf0f1; color: #2c3e50; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+        .mode-btn svg { width: 14px; height: 14px; fill: currentColor; }
+
         .screen { display: none; padding: 15px; flex-grow: 1; }
         .screen.active { display: block; }
 
@@ -33,7 +45,7 @@
         .hidden { display: none !important; }
         .operation-box { background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
         
-        .scanner-input { font-size: 18px; border: 3px solid #2980b9; text-align: center; background-color: #e3f2fd; margin-bottom: 15px; }
+        .scanner-input { font-size: 18px; border: 3px solid #2980b9; text-align: center; background-color: #e3f2fd; margin-bottom: 15px; width: 100%; }
 
         /* Карточки товаров */
         .item-card { padding: 15px; border: 2px solid #eee; border-radius: 6px; margin-bottom: 10px; cursor: pointer; background: #fff; display: flex; justify-content: space-between; align-items: center; transition: all 0.2s; }
@@ -48,8 +60,8 @@
         .sku-option { padding: 12px; cursor: pointer; border-bottom: 1px solid #eee; font-size: 16px; }
         .sku-option:hover { background: #f0f0f0; }
 
-        /* Модальное окно */
-        #moveModal, #shipmentModal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; justify-content: center; align-items: center; z-index: 1000; overflow-y: auto; }
+        /* Модальное окно (общее для перемещения, отгрузки и камеры) */
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; justify-content: center; align-items: center; z-index: 1000; overflow-y: auto; }
         .modal-content { background: white; padding: 20px; border-radius: 10px; width: 90%; max-width: 500px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); margin: 20px 0; }
         
         /* Строка товара в модальном окне */
@@ -66,6 +78,9 @@
         .toast.show { opacity: 1; transform: translateY(0); }
         .toast.success { background: #2ecc71; }
         .toast.error { background: #e74c3c; }
+
+        /* Стили для окна камеры */
+        #cameraReader { width: 100%; border-radius: 8px; overflow: hidden; margin-top: 10px; }
     </style>
 </head>
 <body>
@@ -73,7 +88,23 @@
 <div class="app-container">
     <div class="header">
         <button class="back-btn" id="backBtn" onclick="showMainMenu()">← Назад</button>
-        <h2 id="screenTitle">Склад</h2>
+        
+        <!-- Центральная часть шапки с переключателем -->
+        <div class="header-center">
+            <h2 id="screenTitle">Склад</h2>
+            
+            <!-- Переключатель режима (показываем только внутри категорий) -->
+            <div class="mode-switch hidden" id="scanModeSwitch" onclick="toggleScanMode()">
+                <div class="mode-btn active" id="modeBtnScanner" title="Аппаратный сканер">
+                    <svg viewBox="0 0 24 24"><path d="M4 4h4v2H6v2H4V4zm12 0h4v4h-2V6h-2V4zM4 16h2v2h2v2H4v-4zm14 2v-2h2v4h-4v-2h2zM7 10h10v4H7v-4z"/></svg>
+                    Сканер
+                </div>
+                <div class="mode-btn" id="modeBtnCamera" title="Камера">
+                    <svg viewBox="0 0 24 24"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg>
+                    Камера
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- МЕНЮ -->
@@ -88,7 +119,13 @@
 
     <!-- ПРИЕМКА -->
     <div id="screen-receive" class="screen">
-        <input type="text" id="rec_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
+        <div style="position: relative;">
+            <input type="text" id="rec_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
+            <!-- Кнопка вызова камеры (показывается только в режиме камеры) -->
+            <button id="rec_cameraBtn" class="btn-camera hidden" onclick="openCamera('rec')" style="position: absolute; right: 10px; top: 8px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #2980b9; display: flex; align-items: center; justify-content: center;">
+                <svg viewBox="0 0 24 24" style="width: 24px; height: 24px; fill: white;"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg>
+            </button>
+        </div>
         <div class="operation-box">
             <h4>Принять товар</h4>
             <p>Ячейка: <b id="rec_cellAddr" style="color: #e67e22;">Не выбрана</b></p>
@@ -106,7 +143,12 @@
 
     <!-- ОТГРУЗКА -->
     <div id="screen-shipment" class="screen">
-        <input type="text" id="ship_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
+        <div style="position: relative;">
+            <input type="text" id="ship_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
+            <button id="ship_cameraBtn" class="btn-camera hidden" onclick="openCamera('ship')" style="position: absolute; right: 10px; top: 8px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #2980b9; display: flex; align-items: center; justify-content: center;">
+                <svg viewBox="0 0 24 24" style="width: 24px; height: 24px; fill: white;"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg>
+            </button>
+        </div>
         <div class="operation-box">
             <h4>Отгрузить товар</h4>
             <p>Ячейка: <b id="ship_cellAddr" style="color: #c0392b;">Не выбрана</b></p>
@@ -120,10 +162,16 @@
 
     <!-- ПЕРЕМЕЩЕНИЕ -->
     <div id="screen-move" class="screen">
-        <input type="text" id="mov_scanner" class="scanner-input" placeholder="Отсканируйте ИСТОЧНИК..." autocomplete="off">
+        <div style="position: relative;">
+            <input type="text" id="mov_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
+            <button id="mov_cameraBtn" class="btn-camera hidden" onclick="openCamera('mov')" style="position: absolute; right: 10px; top: 8px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #2980b9; display: flex; align-items: center; justify-content: center;">
+                <svg viewBox="0 0 24 24" style="width: 24px; height: 24px; fill: white;"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg>
+            </button>
+        </div>
         <div class="operation-box">
             <h4>Переместить товар</h4>
-            <p>Источник: <b id="mov_cellAddr" style="color: #2980b9;">Не выбран</b></p>
+            <!-- ИСПРАВЛЕНО: Текст "Источник" заменен на "Ячейка" -->
+            <p>Ячейка: <b id="mov_cellAddr" style="color: #2980b9;">Не выбрана</b></p>
             <div id="mov_itemsList"></div>
             <div id="mov_actionPanel" style="opacity: 0.5; pointer-events: none;">
                 <p>Выбрано позиций: <b id="mov_selectedCount">0</b></p>
@@ -134,7 +182,12 @@
 
     <!-- ИНВЕНТАРИЗАЦИЯ -->
     <div id="screen-inventory" class="screen">
-        <input type="text" id="inv_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
+        <div style="position: relative;">
+            <input type="text" id="inv_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
+            <button id="inv_cameraBtn" class="btn-camera hidden" onclick="openCamera('inv')" style="position: absolute; right: 10px; top: 8px; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #2980b9; display: flex; align-items: center; justify-content: center;">
+                <svg viewBox="0 0 24 24" style="width: 24px; height: 24px; fill: white;"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg>
+            </button>
+        </div>
         <div class="operation-box">
             <h4>Содержимое</h4>
             <p>Ячейка: <b id="inv_cellAddr" style="color: #f39c12;">Не выбрана</b></p>
@@ -143,8 +196,17 @@
     </div>
 </div>
 
+<!-- МОДАЛЬНОЕ ОКНО КАМЕРЫ -->
+<div id="cameraModal" class="modal hidden">
+    <div class="modal-content" style="max-width: 400px;">
+        <h3 style="text-align: center; margin-top: 0;">Сканирование камерой</h3>
+        <div id="cameraReader"></div>
+        <button style="background: #95a5a6; margin-top: 15px;" onclick="closeCamera()">Закрыть</button>
+    </div>
+</div>
+
 <!-- МОДАЛЬНОЕ ОКНО ОТГРУЗКИ -->
-<div id="shipmentModal" class="hidden">
+<div id="shipmentModal" class="modal hidden">
     <div class="modal-content">
         <h3 style="text-align: center; margin-top: 0;">Подтверждение отгрузки</h3>
         <p style="text-align: center; font-size: 14px; color: #666; margin-bottom: 15px;">Укажите количество для каждой позиции:</p>
@@ -157,13 +219,17 @@
 </div>
 
 <!-- МОДАЛЬНОЕ ОКНО ПЕРЕМЕЩЕНИЯ -->
-<div id="moveModal" class="hidden">
+<div id="moveModal" class="modal hidden">
     <div class="modal-content">
         <h3 style="text-align: center; margin-top: 0;">Перемещение</h3>
         <p style="text-align: center; font-size: 14px; color: #666; margin-bottom: 15px;">Укажите количество для каждой позиции:</p>
         <div id="move_modalItemsList"></div>
         <p style="font-weight: bold; margin-top: 20px; margin-bottom: 5px;">Куда переместить?</p>
         <input type="text" id="modalTargetAddress" placeholder="Жду сканирования..." autocomplete="off" style="border: 3px solid #e67e22;">
+        
+        <!-- В перемещении тоже добавим кнопку камеры для сканирования адреса назначения -->
+        <button id="modal_cameraBtn" class="hidden" onclick="openCamera('modalTarget')" style="background: #2980b9; margin-top: 5px;">📷 Сканировать адрес камерой</button>
+
         <div style="display: flex; gap: 10px; margin-top: 15px;">
             <button style="background: #95a5a6;" onclick="closeMoveModal()">Отмена</button>
             <button class="btn-orange" id="btnConfirmMove" onclick="confirmMove()">Подтвердить</button>
@@ -179,11 +245,113 @@
     
     let allSkus = [];
     let activeScannerId = 'rec_scanner';
+    let activeScreenPrefix = 'rec'; // 'rec', 'ship', 'mov', 'inv'
     let moveSourceAddress = '';
     
     let selectedShipmentItems = [];
     let selectedMoveItems = [];
 
+    // Переменные для камеры
+    let html5QrCode = null;
+    let cameraTargetField = ''; // Куда вернуть результат ('rec', 'ship', 'mov', 'inv', 'modalTarget')
+
+    // =====================================================================
+    // ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМА
+    // =====================================================================
+    let isCameraMode = false;
+
+    function toggleScanMode() {
+        isCameraMode = !isCameraMode;
+        
+        const btnScanner = document.getElementById('modeBtnScanner');
+        const btnCamera = document.getElementById('modeBtnCamera');
+        
+        if (isCameraMode) {
+            btnScanner.classList.remove('active');
+            btnCamera.classList.add('active');
+            // Показываем кнопки камеры у полей ввода
+            document.querySelectorAll('.btn-camera').forEach(btn => btn.classList.remove('hidden'));
+        } else {
+            btnCamera.classList.remove('active');
+            btnScanner.classList.add('active');
+            // Скрываем кнопки камеры
+            document.querySelectorAll('.btn-camera').forEach(btn => btn.classList.add('hidden'));
+        }
+    }
+
+    // =====================================================================
+    // РАБОТА С КАМЕРОЙ
+    // =====================================================================
+    function openCamera(target) {
+        cameraTargetField = target;
+        document.getElementById('cameraModal').classList.remove('hidden');
+        
+        // Если объект уже создан, останавливаем предыдущую сессию
+        if (html5QrCode) {
+            html5QrCode.clear();
+        }
+
+        html5QrCode = new Html5Qrcode("cameraReader");
+        
+        const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+        
+        html5QrCode.start(
+            { facingMode: "environment" }, 
+            config,
+            onCameraScanSuccess,
+            onCameraScanError
+        ).catch(err => {
+            alert("Ошибка доступа к камере: " + err);
+            closeCamera();
+        });
+    }
+
+    function onCameraScanSuccess(decodedText, decodedResult) {
+        // Останавливаем камеру
+        if (html5QrCode) {
+            html5QrCode.stop().then(() => {
+                document.getElementById('cameraReader').innerHTML = '';
+            });
+        }
+        closeCamera();
+
+        // Обрабатываем полученный текст
+        const address = decodedText.trim();
+        if (!address) return;
+
+        if (cameraTargetField === 'modalTarget') {
+            // Если сканировали для модального окна перемещения
+            const input = document.getElementById('modalTargetAddress');
+            input.value = address;
+            input.style.border = "3px solid #27ae60";
+        } else {
+            // Имитируем обычное сканирование
+            const input = document.getElementById(cameraTargetField + '_scanner');
+            input.value = address;
+            
+            // Вызываем событие change вручную, чтобы сработала логика
+            const event = new Event('change', { bubbles: true });
+            input.dispatchEvent(event);
+        }
+    }
+
+    function onCameraScanError(err) {
+        // Игнорируем ошибки поиска QR-кода (это нормально, камера просто ищет)
+    }
+
+    function closeCamera() {
+        if (html5QrCode) {
+            html5QrCode.stop().then(() => {
+                document.getElementById('cameraReader').innerHTML = '';
+                html5QrCode = null;
+            }).catch(e => console.log(e));
+        }
+        document.getElementById('cameraModal').classList.add('hidden');
+    }
+
+    // =====================================================================
+    // УВЕДОМЛЕНИЯ
+    // =====================================================================
     function showToast(message, type = 'success') {
         const container = document.getElementById('toastContainer');
         const toast = document.createElement('div');
@@ -197,9 +365,6 @@
         }, 3000);
     }
 
-    // =====================================================================
-    // БЛОКИРОВКА КНОПОК (Защита от двойного нажатия)
-    // =====================================================================
     function lockButton(btnId, defaultText) {
         const btn = document.getElementById(btnId);
         if (!btn) return;
@@ -215,7 +380,7 @@
     }
 
     // =====================================================================
-    // СБРОС ЭКРАНА ПРИ ПЕРЕХОДЕ
+    // СБРОС ЭКРАНА
     // =====================================================================
     function resetScreen(screenId) {
         if (screenId === 'screen-receive') {
@@ -235,7 +400,7 @@
             selectedShipmentItems = [];
         } 
         else if (screenId === 'screen-move') {
-            document.getElementById('mov_cellAddr').innerText = 'Не выбран';
+            document.getElementById('mov_cellAddr').innerText = 'Не выбрана';
             document.getElementById('mov_itemsList').innerHTML = '';
             document.getElementById('mov_selectedCount').innerText = '0';
             document.getElementById('mov_actionPanel').style.opacity = '0.5';
@@ -258,12 +423,16 @@
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         document.getElementById(screenId).classList.add('active');
         document.getElementById('screenTitle').innerText = title;
-        document.getElementById('backBtn').style.display = 'block';
         
-        if (screenId === 'screen-receive') activeScannerId = 'rec_scanner';
-        else if (screenId === 'screen-shipment') activeScannerId = 'ship_scanner';
-        else if (screenId === 'screen-move') activeScannerId = 'mov_scanner';
-        else if (screenId === 'screen-inventory') activeScannerId = 'inv_scanner';
+        // Показываем кнопку Назад и переключатель режимов
+        document.getElementById('backBtn').style.display = 'block';
+        document.getElementById('scanModeSwitch').classList.remove('hidden');
+        
+        // Определяем активные поля
+        if (screenId === 'screen-receive') { activeScannerId = 'rec_scanner'; activeScreenPrefix = 'rec'; }
+        else if (screenId === 'screen-shipment') { activeScannerId = 'ship_scanner'; activeScreenPrefix = 'ship'; }
+        else if (screenId === 'screen-move') { activeScannerId = 'mov_scanner'; activeScreenPrefix = 'mov'; }
+        else if (screenId === 'screen-inventory') { activeScannerId = 'inv_scanner'; activeScreenPrefix = 'inv'; }
 
         document.getElementById(activeScannerId).focus();
         document.getElementById(activeScannerId).value = '';
@@ -278,12 +447,16 @@
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         document.getElementById('screen-menu').classList.add('active');
         document.getElementById('screenTitle').innerText = 'Склад';
+        
+        // Скрываем кнопку Назад и переключатель режимов
         document.getElementById('backBtn').style.display = 'none';
+        document.getElementById('scanModeSwitch').classList.add('hidden');
+        
         activeScannerId = null;
     }
 
     // =====================================================================
-    // СКАНИРОВАНИЕ
+    // СКАНИРОВАНИЕ (Аппаратное)
     // =====================================================================
     document.addEventListener('change', function(e) {
         if (e.target.classList.contains('scanner-input')) {
@@ -360,7 +533,6 @@
         if (!sku) return showToast('Выберите артикул!', 'error');
         if (!qty || qty <= 0) return showToast('Введите количество!', 'error');
 
-        // Блокируем кнопку
         lockButton('btnReceive', 'Принять на склад');
 
         fetch(`${API_URL}?action=update&address=${encodeURIComponent(address)}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=add`)
@@ -377,7 +549,6 @@
             })
             .catch(err => showToast('Ошибка сети: ' + err, 'error'))
             .finally(() => {
-                // Разблокируем кнопку в любом случае (успех или ошибка)
                 unlockButton('btnReceive', 'Принять на склад');
             });
     }
@@ -453,9 +624,7 @@
     }
 
     async function confirmShipment() {
-        // Блокируем кнопку "Отгрузить" в модальном окне
         lockButton('btnConfirmShip', 'Отгрузить');
-        
         const address = document.getElementById('ship_cellAddr').innerText;
         let successCount = 0;
 
@@ -552,6 +721,14 @@
 
         document.getElementById('modalTargetAddress').value = '';
         document.getElementById('modalTargetAddress').style.border = "3px solid #e67e22";
+        
+        // Если выбран режим камеры, показываем кнопку камеры в модальном окне
+        if (isCameraMode) {
+            document.getElementById('modal_cameraBtn').classList.remove('hidden');
+        } else {
+            document.getElementById('modal_cameraBtn').classList.add('hidden');
+        }
+
         document.getElementById('moveModal').classList.remove('hidden');
     }
 
@@ -570,7 +747,6 @@
         const target = document.getElementById('modalTargetAddress').value.trim();
         if (!target) return showToast('Отсканируйте ячейку назначения!', 'error');
 
-        // Блокируем кнопку "Подтвердить"
         lockButton('btnConfirmMove', 'Подтвердить');
         let successCount = 0;
 
@@ -639,6 +815,7 @@
         loadNomenclature();
     };
 
+    // "Сторожевой таймер"
     setInterval(function() {
         fetch(`${API_URL}?action=ping`).catch(e => console.log('Ping'));
         if (!activeScannerId) return;
