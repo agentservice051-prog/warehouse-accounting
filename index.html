@@ -59,7 +59,6 @@
         .toast.success { background: #2ecc71; }
         .toast.error { background: #e74c3c; }
 
-        /* Контейнер камеры */
         #cameraReader { width: 100%; border-radius: 8px; overflow: hidden; margin-top: 10px; min-height: 250px; background: #000; }
     </style>
 </head>
@@ -81,7 +80,6 @@
         </div>
     </div>
 
-    <!-- МЕНЮ -->
     <div id="screen-menu" class="screen active">
         <div class="menu-list">
             <button class="menu-btn m1" onclick="switchScreen('screen-receive', 'Приёмка')">Приёмка</button>
@@ -172,12 +170,9 @@
 <div id="cameraModal" class="modal hidden">
     <div class="modal-content" style="max-width: 350px;">
         <h3 style="text-align: center; margin-top: 0; font-size: 16px;">Сканирование камерой</h3>
-        
-        <!-- ВЫПАДАЮЩИЙ СПИСОК ДЛЯ ВЫБОРА КАМЕРЫ -->
         <select id="cameraSelect" style="width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 14px;">
-            <option value="">Загрузка камер...</option>
+            <option value="">Поиск камер...</option>
         </select>
-        
         <div id="cameraReader"></div>
         <button style="background: #95a5a6; margin-top: 10px;" onclick="closeCamera()">Закрыть</button>
     </div>
@@ -224,12 +219,9 @@
 
     let html5QrCode = null;
     let cameraTargetField = '';
-    let currentCameraId = null; // Храним текущую выбранную камеру
+    let currentCameraId = null;
     let isCameraMode = false;
 
-    // =====================================================================
-    // ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМА
-    // =====================================================================
     function toggleScanMode() {
         isCameraMode = !isCameraMode;
         const btnScanner = document.getElementById('modeBtnScanner');
@@ -247,7 +239,7 @@
     }
 
     // =====================================================================
-    // РАБОТА С КАМЕРОЙ (С ВЫБОРОМ УСТРОЙСТВА)
+    // РАБОТА С КАМЕРОЙ (ИСПРАВЛЕНО)
     // =====================================================================
     function openCamera(target) {
         cameraTargetField = target;
@@ -255,23 +247,22 @@
         const select = document.getElementById('cameraSelect');
         select.innerHTML = '<option value="">Поиск камер...</option>';
 
-        // Если уже идет сканирование - останавливаем
         if (html5QrCode) {
             html5QrCode.stop().then(() => {
                 html5QrCode.clear();
                 html5QrCode = null;
-                startCameraDiscovery();
+                discoverCameras();
             }).catch(e => {
                 console.log(e);
                 html5QrCode = null;
-                startCameraDiscovery();
+                discoverCameras();
             });
         } else {
-            startCameraDiscovery();
+            discoverCameras();
         }
     }
 
-    function startCameraDiscovery() {
+    function discoverCameras() {
         Html5Qrcode.getCameras().then(devices => {
             const select = document.getElementById('cameraSelect');
             select.innerHTML = '';
@@ -280,28 +271,19 @@
                 devices.forEach((device, index) => {
                     const option = document.createElement('option');
                     option.value = device.id;
-                    // Красивое имя: если есть label, берем его, иначе "Камера N"
                     option.text = device.label || `Камера ${index + 1}`;
                     select.appendChild(option);
                 });
                 
-                // Если камера уже была выбрана ранее, восстанавливаем выбор
-                if (currentCameraId && devices.some(d => d.id === currentCameraId)) {
-                    select.value = currentCameraId;
-                } else {
-                    // По умолчанию выбираем первую (обычно это основная задняя)
-                    select.value = devices[0].id;
-                }
+                currentCameraId = devices[0].id;
+                select.value = currentCameraId;
                 
-                // Добавляем обработчик смены камеры
                 select.onchange = function() {
                     currentCameraId = this.value;
                     restartCameraWithId(currentCameraId);
                 };
                 
-                // Запускаем выбранную камеру
-                currentCameraId = select.value;
-                startCameraWithId(currentCameraId);
+                startCamera(currentCameraId);
             } else {
                 select.innerHTML = '<option value="">Камеры не найдены</option>';
                 alert("Камеры не найдены на устройстве.");
@@ -312,48 +294,30 @@
         });
     }
 
-    function startCameraWithId(cameraId) {
+    function startCamera(cameraId) {
         if (!cameraId) return;
+        html5QrCode = new Html5Qrcode("cameraReader");
+        const config = { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 };
+        html5QrCode.start(cameraId, config, onCameraScanSuccess, onCameraScanError)
+            .catch(err => {
+                showToast("Ошибка запуска камеры: " + err, 'error');
+            });
+    }
 
+    function restartCameraWithId(cameraId) {
         if (html5QrCode) {
             html5QrCode.stop().then(() => {
                 document.getElementById('cameraReader').innerHTML = '';
                 html5QrCode = null;
-                initCamera(cameraId);
+                startCamera(cameraId);
             }).catch(e => console.log(e));
         } else {
-            initCamera(cameraId);
+            startCamera(cameraId);
         }
     }
 
-    function initCamera(cameraId) {
-        html5QrCode = new Html5Qrcode("cameraReader");
-        
-        // Базовые настройки (без жесткого зума, чтобы не ломать разные камеры)
-        const config = { 
-            fps: 15, 
-            qrbox: { width: 250, height: 250 },
-            aspectRatio: 1.0,
-            // Включаем постоянный автофокус (если камера поддерживает)
-            advanced: {
-                focusMode: "continuous"
-            }
-        };
-        
-        html5QrCode.start(
-            cameraId, 
-            config,
-            onCameraScanSuccess,
-            onCameraScanError
-        ).catch(err => {
-            console.error("Ошибка запуска: ", err);
-            // Если камера не запустилась, пробуем запустить без advanced настроек (на всякий случай)
-            html5QrCode.start(cameraId, { fps: 10, qrbox: 250 }, onCameraScanSuccess, onCameraScanError)
-                .catch(err2 => alert("Не удалось запустить камеру: " + err2));
-        });
-    }
-
     function onCameraScanSuccess(decodedText, decodedResult) {
+        // 1. Принудительно закрываем камеру
         if (html5QrCode) {
             html5QrCode.stop().then(() => {
                 document.getElementById('cameraReader').innerHTML = '';
@@ -365,6 +329,7 @@
         const address = decodedText.trim();
         if (!address) return;
 
+        // 2. Передаем в нужное поле
         if (cameraTargetField === 'modalTarget') {
             const input = document.getElementById('modalTargetAddress');
             input.value = address;
@@ -389,17 +354,6 @@
             }).catch(e => console.log(e));
         }
         document.getElementById('cameraModal').classList.add('hidden');
-    }
-
-    function restartCameraWithId(cameraId) {
-        if (html5QrCode) {
-            html5QrCode.stop().then(() => {
-                document.getElementById('cameraReader').innerHTML = '';
-                initCamera(cameraId);
-            }).catch(e => console.log(e));
-        } else {
-            initCamera(cameraId);
-        }
     }
 
     // =====================================================================
@@ -469,7 +423,6 @@
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         document.getElementById(screenId).classList.add('active');
         document.getElementById('screenTitle').innerText = title;
-        
         document.getElementById('backBtn').style.display = 'block';
         document.getElementById('scanModeSwitch').classList.remove('hidden');
         
