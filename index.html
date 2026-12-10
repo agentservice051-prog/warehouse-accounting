@@ -239,7 +239,7 @@
     }
 
     // =====================================================================
-    // РАБОТА С КАМЕРОЙ (ИСПРАВЛЕНО)
+    // РАБОТА С КАМЕРОЙ
     // =====================================================================
     function openCamera(target) {
         cameraTargetField = target;
@@ -247,7 +247,6 @@
         const select = document.getElementById('cameraSelect');
         select.innerHTML = '<option value="">Поиск камер...</option>';
 
-        // Если предыдущая камера работает - сначала останавливаем её
         if (html5QrCode) {
             html5QrCode.stop().then(() => {
                 document.getElementById('cameraReader').innerHTML = '';
@@ -281,7 +280,6 @@
                 
                 select.onchange = function() {
                     currentCameraId = this.value;
-                    // При смене камеры перезапускаем поток
                     if (html5QrCode) {
                         html5QrCode.stop().then(() => {
                             document.getElementById('cameraReader').innerHTML = '';
@@ -320,10 +318,8 @@
     }
 
     function onCameraScanSuccess(decodedText, decodedResult) {
-        // 1. Сразу закрываем окно визуально
         document.getElementById('cameraModal').classList.add('hidden');
         
-        // 2. Останавливаем камеру (это может занять время)
         if (html5QrCode) {
             html5QrCode.stop().then(() => {
                 document.getElementById('cameraReader').innerHTML = '';
@@ -340,7 +336,6 @@
         const address = decodedText.trim();
         if (!address) return;
 
-        // 3. Передаем результат с задержкой
         setTimeout(() => {
             if (cameraTargetField === 'modalTarget') {
                 const input = document.getElementById('modalTargetAddress');
@@ -348,9 +343,29 @@
                 input.style.border = "3px solid #27ae60";
                 input.dispatchEvent(new Event('change'));
             } else {
-                const input = document.getElementById(cameraTargetField + '_scanner');
+                const inputId = cameraTargetField + '_scanner';
+                const input = document.getElementById(inputId);
                 input.value = address;
-                input.dispatchEvent(new Event('change'));
+                input.focus(); // Ставим фокус на поле
+
+                // ВРУЧНУЮ вызываем логику обработки для каждого экрана
+                if (cameraTargetField === 'rec') {
+                    document.getElementById('rec_cellAddr').innerText = address;
+                    document.getElementById('rec_cellAddr').dataset.address = address;
+                } else if (cameraTargetField === 'ship') {
+                    document.getElementById('ship_cellAddr').innerText = address;
+                    loadItemsForShipment(address);
+                } else if (cameraTargetField === 'mov') {
+                    document.getElementById('mov_cellAddr').innerText = address;
+                    moveSourceAddress = address;
+                    loadItemsForMove(address);
+                } else if (cameraTargetField === 'inv') {
+                    document.getElementById('inv_cellAddr').innerText = address;
+                    loadItemsForInventory(address);
+                }
+                
+                // Очищаем поле после обработки
+                setTimeout(() => { input.value = ''; }, 100);
             }
         }, 100);
     }
