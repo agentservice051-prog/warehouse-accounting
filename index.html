@@ -700,18 +700,36 @@
         finally { unlockButton('btnSaveAudit', 'Подтвердить инвентаризацию'); }
     }
 
-    window.onload = function() {
-        showMainMenu(); loadNomenclature(); loadAllowedAddresses(); 
-        fetch(`${API_URL}?action=getInventoryMode`).then(res => res.json()).then(data => {
-            if (data.mode) {
-                document.querySelectorAll('.menu-btn').forEach(btn => {
-                    if (!btn.innerText.includes('Инвентаризация')) {
-                        btn.disabled = true; btn.style.opacity = '0.5'; btn.style.pointerEvents = 'none';
-                    }
-                });
-                showToast('Внимание! Идет инвентаризация. Доступна только эта функция.', 'error');
-            }
-        });
+        window.onload = function() {
+        showMainMenu();
+        loadNomenclature();
+        loadAllowedAddresses(); 
+        
+        // ЗАГРУЗКА НАЗВАНИЯ ПРИЛОЖЕНИЯ
+        fetch(`${API_URL}?action=getSettings`)
+            .then(res => res.json())
+            .then(settings => {
+                // Меняем заголовок в шапке (тот, что по умолчанию "Склад")
+                document.getElementById('screenTitle').innerText = settings.appName || 'Склад';
+            })
+            .catch(err => console.error('Ошибка загрузки названия:', err));
+
+        // ПРОВЕРКА РЕЖИМА ИНВЕНТАРИЗАЦИИ
+        fetch(`${API_URL}?action=getInventoryMode`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.mode) {
+                    // Если включен режим, блокируем все кнопки кроме инвентаризации
+                    document.querySelectorAll('.menu-btn').forEach(btn => {
+                        if (!btn.innerText.includes('Инвентаризация')) {
+                            btn.disabled = true;
+                            btn.style.opacity = '0.5';
+                            btn.style.pointerEvents = 'none';
+                        }
+                    });
+                    showToast('Внимание! Идет инвентаризация. Доступна только эта функция.', 'error');
+                }
+            });
     };
 
     setInterval(function() {
