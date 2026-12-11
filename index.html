@@ -45,6 +45,7 @@
         #rec_skuDropdown { position: absolute; top: 100%; left: 0; width: 100%; background: white; border: 1px solid #ccc; max-height: 200px; overflow-y: auto; z-index: 10; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
         .sku-option { padding: 10px; cursor: pointer; border-bottom: 1px solid #eee; font-size: 14px; }
 
+        /* ИСПРАВЛЕНО: Базовое модальное окно имеет z-index 1000 */
         .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 1000; overflow-y: auto; padding: 10px; }
         .modal-content { background: white; padding: 15px; border-radius: 10px; width: 100%; max-width: 400px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
         .modal-item-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; }
@@ -53,12 +54,14 @@
         .btn-green { background: #27ae60; } .btn-red { background: #c0392b; }
         .btn-blue { background: #2980b9; } .btn-orange { background: #e67e22; }
 
-        #toastContainer { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 2000; display: flex; flex-direction: column; gap: 8px; width: 90%; max-width: 400px; pointer-events: none; }
+        #toastContainer { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 3000; display: flex; flex-direction: column; gap: 8px; width: 90%; max-width: 400px; pointer-events: none; }
         .toast { padding: 12px; border-radius: 8px; color: white; font-weight: bold; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.15); opacity: 0; transform: translateY(20px); transition: all 0.3s ease; font-size: 14px; }
         .toast.show { opacity: 1; transform: translateY(0); }
         .toast.success { background: #2ecc71; }
         .toast.error { background: #e74c3c; }
 
+        /* ИСПРАВЛЕНО: Окно камеры имеет z-index 2000, чтобы перекрывать окно перемещения */
+        #cameraModal { z-index: 2000; background: rgba(0,0,0,0.9); }
         #cameraReader { width: 100%; border-radius: 8px; overflow: hidden; margin-top: 10px; min-height: 250px; background: #000; }
     </style>
 </head>
@@ -166,7 +169,7 @@
     </div>
 </div>
 
-<!-- МОДАЛЬНОЕ ОКНО КАМЕРЫ -->
+<!-- МОДАЛЬНОЕ ОКНО КАМЕРЫ (высокий приоритет) -->
 <div id="cameraModal" class="modal hidden">
     <div class="modal-content" style="max-width: 350px;">
         <h3 style="text-align: center; margin-top: 0; font-size: 16px;">Сканирование камерой</h3>
@@ -205,14 +208,14 @@
     </div>
 </div>
 
-<!-- КОНТЕЙНЕР ДЛЯ УВЕДОМЛЕНИЙ -->
+<!-- КОНТЕЙНЕР ДЛЯ УВЕДОМЛЕНИЙ (самый верхний слой) -->
 <div id="toastContainer"></div>
 
 <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycby9aASGBY0RBH3VZQ9K2f7Cz32MUfU2ZxIasxTus-xl5IduMRc9pkWdJiPpORpdF8yx/exec'; // !!! ВСТАВЬТЕ ВАШ URL !!!
     
     let allSkus = [];
-    let allowedAddresses = []; // Новый массив для разрешенных адресов
+    let allowedAddresses = []; 
     let activeScannerId = 'rec_scanner';
     let moveSourceAddress = '';
     let selectedShipmentItems = [];
@@ -319,8 +322,10 @@
     }
 
     function onCameraScanSuccess(decodedText, decodedResult) {
+        // 1. Сразу скрываем окно камеры
         document.getElementById('cameraModal').classList.add('hidden');
         
+        // 2. Останавливаем поток
         if (html5QrCode) {
             html5QrCode.stop().then(() => {
                 document.getElementById('cameraReader').innerHTML = '';
@@ -343,11 +348,13 @@
                 input.value = address;
                 input.style.border = "3px solid #27ae60";
                 input.dispatchEvent(new Event('change'));
+                // Возвращаем фокус на кнопку подтверждения, чтобы клавиатура не выезжала
+                document.getElementById('btnConfirmMove').focus();
             } else {
                 const inputId = cameraTargetField + '_scanner';
                 const input = document.getElementById(inputId);
                 
-                // ПРОВЕРКА: Если адрес не разрешен, показываем ошибку и не грузим данные
+                // Проверка адреса
                 if (!allowedAddresses.includes(address)) {
                     showToast(`Ошибка: Ячейки '${address}' не существует!`, 'error');
                     input.value = '';
@@ -358,7 +365,6 @@
                 input.value = address;
                 input.focus(); 
 
-                // ВРУЧНУЮ вызываем логику обработки
                 if (cameraTargetField === 'rec') {
                     document.getElementById('rec_cellAddr').innerText = address;
                     document.getElementById('rec_cellAddr').dataset.address = address;
@@ -496,7 +502,6 @@
             e.target.focus(); 
             if (!address) return;
 
-            // ПРОВЕРКА АДРЕСА ПЕРЕД ОБРАБОТКОЙ
             if (!allowedAddresses.includes(address)) {
                 showToast(`Ошибка: Ячейки '${address}' не существует!`, 'error');
                 return;
@@ -847,7 +852,7 @@
     window.onload = function() {
         showMainMenu();
         loadNomenclature();
-        loadAllowedAddresses(); // Загружаем список разрешенных адресов при старте
+        loadAllowedAddresses(); 
     };
 
     setInterval(function() {
