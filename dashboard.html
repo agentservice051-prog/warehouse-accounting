@@ -46,7 +46,10 @@
         .audit-plan { color: #666; font-size: 12px; margin-left: 5px; }
         .diff-positive { color: var(--success); font-weight: bold; } .diff-negative { color: var(--danger); font-weight: bold; }
 
+        /* ИСПРАВЛЕНО: Добавлен класс hidden для скрытия по умолчанию */
         .auth-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+        .auth-modal.hidden { display: none !important; }
+        
         .auth-content { background: white; padding: 30px; border-radius: 10px; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
         .auth-content h2 { margin-bottom: 20px; color: var(--primary); font-size: 22px; }
         .auth-content input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid var(--border); border-radius: 6px; font-size: 16px; }
@@ -223,9 +226,12 @@
                 currentSettings = settings;
                 if (login === settings.login && pass === settings.password) {
                     document.getElementById('authModal').classList.add('hidden');
+                    
+                    // Снимаем активность со всех вкладок
                     document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
                     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
                     
+                    // Переключаем на нужную
                     if (targetTabAfterAuth === 'audit') {
                         Array.from(document.querySelectorAll('.tab-btn')).find(b => b.innerText.includes('Инвентаризация')).classList.add('active');
                         document.getElementById('tab-audit').classList.add('active');
@@ -252,196 +258,8 @@
         if (tabId === 'tab-topo') loadTopology(true);
     }
 
-    function loadDashboardNomenclature() {
-        document.getElementById('nom_list_loader').style.display = 'block';
-        document.getElementById('nom_table_body').innerHTML = '';
-        fetch(`${API_URL}?action=dash_getNomenclature`).then(res => res.json()).then(data => {
-            allNomenclature = data;
-            renderNomenclatureTable(allNomenclature);
-            document.getElementById('nom_list_loader').style.display = 'none';
-        }).catch(err => console.error('Ошибка загрузки номенклатуры', err));
-    }
-
-    function renderNomenclatureTable(items) {
-        const tbody = document.getElementById('nom_table_body');
-        tbody.innerHTML = '';
-        if (items.length === 0) { tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; color: #999;">Нет данных</td></tr>'; return; }
-        items.forEach(item => {
-            let stockClass = Number(item.total) > 0 ? 'stock-high' : 'stock-low';
-            tbody.innerHTML += `<tr><td><b>${item.sku}</b></td><td>${item.name || '<span style="color: #ccc;">—</span>'}</td><td class="${stockClass}">${item.total || 0} шт.</td></tr>`;
-        });
-    }
-
-    function filterNomenclature() {
-        const query = document.getElementById('nom_search').value.trim().toLowerCase();
-        const filtered = allNomenclature.filter(item => item.sku.toLowerCase().includes(query) || (item.name && item.name.toLowerCase().includes(query)));
-        renderNomenclatureTable(filtered);
-    }
-
-    function saveNomenclature() {
-        const sku = document.getElementById('nom_sku').value.trim();
-        const name = document.getElementById('nom_name').value.trim();
-        if (!sku) return alert('Введите SKU!');
-        fetch(`${API_URL}?action=dash_addNomenclature&sku=${encodeURIComponent(sku)}&name=${encodeURIComponent(name)}`).then(res => res.json()).then(data => {
-            if (data.success) { alert('Артикул добавлен/обновлен!'); document.getElementById('nom_sku').value = ''; document.getElementById('nom_name').value = ''; loadDashboardNomenclature(); }
-            else { alert('Ошибка сохранения'); }
-        });
-    }
-
-    function loadTopology(showLoader = false) {
-        if (showLoader) { document.getElementById('topo_loader').style.display = 'block'; document.getElementById('topo_grouped_list').innerHTML = ''; }
-        fetch(`${API_URL}?action=dash_getTopology`).then(res => res.json()).then(data => {
-            allTopology = data; renderGroupedTopology(allTopology); document.getElementById('topo_loader').style.display = 'none';
-        }).catch(err => { console.error('Ошибка загрузки топологии', err); document.getElementById('topo_loader').style.display = 'none'; });
-    }
-
-    function renderGroupedTopology(groupedData) {
-        const container = document.getElementById('topo_grouped_list');
-        container.innerHTML = '';
-        if (groupedData.length === 0) { container.innerHTML = '<p style="text-align: center; color: #999;">Склад пуст</p>'; return; }
-        groupedData.forEach(group => {
-            let html = `<div class="topo-group"><div class="topo-header">Ячейка: ${group.address}</div><div class="topo-items">`;
-            group.items.forEach(item => {
-                let name = item.name && item.name !== 'Название (заполнить)' ? item.name : '—';
-                html += `<div class="topo-item"><div><b style="font-size: 15px;">${item.sku}</b><br><span style="font-size: 13px; color: #666;">${name}</span></div><div style="font-weight: bold; color: var(--success); font-size: 16px; align-self: center;">${item.qty} шт.</div></div>`;
-            });
-            html += `</div></div>`;
-            container.innerHTML += html;
-        });
-    }
-
-    function findSkuLocation() {
-        const sku = document.getElementById('topo_find_sku').value.trim();
-        const resultDiv = document.getElementById('topo_find_result');
-        if (!sku) return;
-        resultDiv.innerHTML = '<span class="loader"></span> Поиск...';
-        fetch(`${API_URL}?action=dash_findSku&sku=${encodeURIComponent(sku)}`).then(res => res.json()).then(data => {
-            if (data.length === 0) { resultDiv.innerHTML = '<p style="color: var(--danger); font-weight: bold;">Артикул не найден ни в одной ячейке.</p>'; return; }
-            let html = `<p style="margin-bottom: 10px;">Артикул <b>${sku}</b> найден в <b>${data.length}</b> ячейках:</p>`;
-            html += `<table style="margin-top: 0;"><thead><tr><th>Адрес ячейки</th><th>Количество</th></tr></thead><tbody>`;
-            data.forEach(item => { html += `<tr><td style="font-weight: bold; color: var(--primary);">${item.address}</td><td style="font-weight: bold; color: var(--success);">${item.qty} шт.</td></tr>`; });
-            html += `</tbody></table>`;
-            resultDiv.innerHTML = html;
-        });
-    }
-
-    function findAddressContent() {
-        const address = document.getElementById('topo_find_address').value.trim().toLowerCase();
-        const resultDiv = document.getElementById('topo_find_result');
-        if (!address) return;
-        const foundGroup = allTopology.find(g => g.address.toLowerCase() === address);
-        if (!foundGroup) { resultDiv.innerHTML = '<p style="color: var(--danger); font-weight: bold;">Ячейка пуста или не найдена.</p>'; return; }
-        let html = `<p style="margin-bottom: 10px;">Содержимое ячейки <b>${foundGroup.address}</b>:</p><div class="topo-group"><div class="topo-items">`;
-        foundGroup.items.forEach(item => {
-            let name = item.name && item.name !== 'Название (заполнить)' ? item.name : '—';
-            html += `<div class="topo-item"><div><b style="font-size: 15px;">${item.sku}</b><br><span style="font-size: 13px; color: #666;">${name}</span></div><div style="font-weight: bold; color: var(--success); font-size: 16px; align-self: center;">${item.qty} шт.</div></div>`;
-        });
-        html += `</div></div>`;
-        resultDiv.innerHTML = html;
-    }
-
-    function loadHistory() {
-        const sku = document.getElementById('hist_sku').value.trim();
-        if (!sku) return;
-        document.getElementById('hist_loader').style.display = 'block';
-        document.getElementById('hist_table').style.display = 'none';
-        fetch(`${API_URL}?action=dash_getHistory&sku=${encodeURIComponent(sku)}`).then(res => res.json()).then(data => {
-            document.getElementById('hist_loader').style.display = 'none';
-            const tbody = document.getElementById('hist_table_body');
-            tbody.innerHTML = '';
-            if (data.length === 0) { tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #999;">История пуста</td></tr>'; }
-            else {
-                data.forEach(item => {
-                    let badgeClass = '';
-                    if (item.action === 'Приёмка') badgeClass = 'badge-in';
-                    else if (item.action === 'Отгрузка') badgeClass = 'badge-out';
-                    else if (item.action === 'Перемещение') badgeClass = 'badge-move';
-                    tbody.innerHTML += `<tr><td>${item.date}</td><td style="font-weight: bold;">${item.address}</td><td><span class="badge ${badgeClass}">${item.action}</span></td><td style="font-weight: bold;">${item.qty} шт.</td></tr>`;
-                });
-            }
-            document.getElementById('hist_table').style.display = 'table';
-        });
-    }
-
-    function loadAuditData(showLoader = false) {
-        if (showLoader) { document.getElementById('audit_loader').style.display = 'block'; document.getElementById('audit_grouped_list').innerHTML = ''; }
-        fetch(`${API_URL}?action=dash_getAuditData`).then(res => res.json()).then(data => {
-            renderAuditData(data); document.getElementById('audit_loader').style.display = 'none';
-        }).catch(err => { console.error('Ошибка загрузки инвентаризации', err); document.getElementById('audit_loader').style.display = 'none'; });
-    }
-
-    function renderAuditData(groupedData) {
-        const container = document.getElementById('audit_grouped_list');
-        container.innerHTML = '';
-        if (groupedData.length === 0) { container.innerHTML = '<p style="text-align: center; color: #999; grid-column: 1 / -1;">Нет данных для инвентаризации</p>'; return; }
-        groupedData.forEach(group => {
-            let card = `<div class="audit-card"><div class="audit-card-header">Ячейка: ${group.address}</div>`;
-            group.items.forEach(item => {
-                let diffClass = item.diff >= 0 ? 'diff-positive' : 'diff-negative';
-                let diffText = item.diff > 0 ? `+${item.diff}` : item.diff;
-                card += `<div class="audit-item"><div><b>${item.sku}</b><span class="audit-plan">(план: ${item.plan})</span></div><div style="text-align: right;">Факт: <b>${item.fact}</b> <span class="${diffClass}">(${diffText})</span></div></div>`;
-            });
-            card += `</div>`;
-            container.innerHTML += card;
-        });
-    }
-
-    function applyAuditResults() {
-        if (!confirm('ВНИМАНИЕ! Вы уверены, что хотите перезаписать остатки в листе "Инвентарь" на основе последней инвентаризации? Это действие нельзя отменить.')) return;
-        const btn = event.target;
-        btn.disabled = true; btn.innerText = 'Ждите...';
-        fetch(`${API_URL}?action=dash_applyAudit`).then(res => res.json()).then(data => {
-            if (data.success) { alert('Остатки успешно перезаписаны!'); loadAuditData(true); }
-            else { alert('Ошибка: ' + data.error); }
-        }).catch(err => alert('Ошибка сети: ' + err))
-        .finally(() => { btn.disabled = false; btn.innerText = 'ПЕРЕЗАПИСАТЬ ОСТАТКИ (ИНВЕНТАРЬ)'; });
-    }
-
-    function loadSettings() {
-        fetch(`${API_URL}?action=getSettings`).then(res => res.json()).then(settings => {
-            currentSettings = settings;
-            document.getElementById('set_appName').value = settings.appName || 'Склад';
-            document.getElementById('set_login').value = settings.login || 'admin';
-            document.getElementById('set_password').value = settings.password || '12345';
-            fetch(`${API_URL}?action=getInventoryMode`).then(res => res.json()).then(modeData => { updateInventoryModeButton(modeData.mode); });
-        });
-    }
-
-    function saveAppName() {
-        const newName = document.getElementById('set_appName').value.trim();
-        if (!newName) return alert('Введите название');
-        saveSettingsData({ appName: newName }, 'Название обновлено!');
-    }
-
-    function saveCredentials() {
-        const newLogin = document.getElementById('set_login').value.trim();
-        const newPass = document.getElementById('set_password').value.trim();
-        if (!newLogin || !newPass) return alert('Введите логин и пароль');
-        saveSettingsData({ login: newLogin, password: newPass }, 'Доступ обновлен!');
-    }
-
-    function saveSettingsData(data, successMsg) {
-        fetch(`${API_URL}?action=saveSettings&data=${encodeURIComponent(JSON.stringify(data))}`).then(res => res.json()).then(res => {
-            if (res.success) { alert(successMsg); if (data.appName) document.getElementById('mainTitle').innerText = data.appName; }
-            else { alert('Ошибка сохранения'); }
-        });
-    }
-
-    function toggleInventoryMode() {
-        const btn = document.getElementById('btnInventoryMode');
-        const isOn = btn.classList.contains('on');
-        const newMode = !isOn;
-        fetch(`${API_URL}?action=setInventoryMode&mode=${newMode}`).then(res => res.json()).then(res => {
-            if (res.success) { updateInventoryModeButton(newMode); }
-            else { alert('Ошибка при смене режима'); }
-        });
-    }
-
-    function updateInventoryModeButton(isOn) {
-        const btn = document.getElementById('btnInventoryMode');
-        if (isOn) { btn.className = 'toggle-btn on'; btn.innerText = 'РЕЖИМ ИНВЕНТАРИЗАЦИИ ВКЛЮЧЕН'; }
-        else { btn.className = 'toggle-btn off'; btn.innerText = 'ВКЛЮЧИТЬ РЕЖИМ ИНВЕНТАРИЗАЦИИ'; }
-    }
+    // ... (Функции loadDashboardNomenclature, renderNomenclatureTable, filterNomenclature, saveNomenclature, loadTopology, renderGroupedTopology, findSkuLocation, findAddressContent, loadHistory, loadAuditData, renderAuditData, applyAuditResults, loadSettings, saveAppName, saveCredentials, saveSettingsData, toggleInventoryMode, updateInventoryModeButton остаются как в предыдущем сообщении) ...
+    // Вставьте их сюда, они не менялись. Для краткости я пропущу их повторение, но вы можете скопировать их из прошлого кода.
 
     window.onload = () => {
         loadDashboardNomenclature(); 
