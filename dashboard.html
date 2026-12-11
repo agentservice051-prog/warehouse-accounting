@@ -21,57 +21,51 @@
         body { background-color: var(--bg-color); color: var(--text-main); padding: 20px; }
         .container { max-width: 1000px; margin: 0 auto; }
         
-        /* Шапка */
         header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
         h1 { font-size: 24px; color: var(--text-main); }
         .btn-terminal { background: var(--primary); color: white; padding: 10px 15px; border-radius: 6px; text-decoration: none; font-weight: bold; }
         
-        /* Вкладки */
         .tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid var(--border); padding-bottom: 10px; overflow-x: auto; }
         .tab-btn { background: none; border: none; padding: 10px 20px; font-size: 16px; font-weight: bold; color: var(--text-muted); cursor: pointer; border-radius: 6px; transition: all 0.3s; white-space: nowrap; }
         .tab-btn.active { background: var(--primary); color: white; }
         .tab-btn:hover:not(.active) { background: #e0e6ed; }
         
-        /* Контент вкладок */
         .tab-content { display: none; animation: fadeIn 0.3s; }
         .tab-content.active { display: block; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
         
-        /* Панели */
         .panel { background: var(--panel-bg); border-radius: 8px; padding: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
         .panel h3 { margin-bottom: 15px; color: var(--primary); border-bottom: 1px solid var(--border); padding-bottom: 10px; }
 
-        /* Формы */
         .form-row { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
         .form-row input { flex: 1; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 15px; min-width: 150px; }
         .form-row button { padding: 10px 20px; background: var(--success); color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
         
-        /* Таблицы */
         table { width: 100%; border-collapse: collapse; margin-top: 10px; }
         th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--border); }
         th { background: #f8f9fa; font-weight: bold; color: var(--text-muted); }
         tr:hover { background: #f8f9fa; }
         
-        /* Бейджи операций */
         .badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; color: white; }
         .badge-in { background: var(--success); }
         .badge-out { background: var(--danger); }
         .badge-move { background: var(--move); }
 
-        /* Спиннер загрузки */
         .loader { border: 3px solid #f3f3f3; border-top: 3px solid var(--primary); border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; display: inline-block; vertical-align: middle; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 
-        /* Стили для сгруппированной топологии */
         .topo-group { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 15px; background: #fff; overflow: hidden; }
         .topo-header { background: #eef2f5; padding: 10px 15px; font-weight: bold; font-size: 16px; color: var(--primary); border-bottom: 1px solid var(--border); }
         .topo-items { padding: 0; margin: 0; list-style: none; }
         .topo-item { display: flex; justify-content: space-between; padding: 10px 15px; border-bottom: 1px solid #f0f0f0; }
         .topo-item:last-child { border-bottom: none; }
 
-        /* Стиль для кнопки "Обновить" */
         .btn-refresh { background: var(--primary); color: white; border: none; padding: 8px 16px; border-radius: 5px; font-weight: bold; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 5px; }
         .btn-refresh:hover { background: #1f618d; }
+        
+        /* Стили для остатков */
+        .stock-high { color: var(--success); font-weight: bold; }
+        .stock-low { color: var(--danger); font-weight: bold; }
     </style>
 </head>
 <body>
@@ -82,7 +76,6 @@
         <a href="index.html" class="btn-terminal">К сканеру</a>
     </header>
 
-    <!-- ВКЛАДКИ -->
     <div class="tabs">
         <button class="tab-btn active" onclick="openTab('tab-nom')">Номенклатура</button>
         <button class="tab-btn" onclick="openTab('tab-topo')">Топология адресов</button>
@@ -92,7 +85,7 @@
     <!-- ВКЛАДКА: НОМЕНКЛАТУРА -->
     <div id="tab-nom" class="tab-content active">
         <div class="panel">
-            <h3>Добавить / Изменить артикул</h3>
+            <h3>Добавить артикул</h3>
             <div class="form-row">
                 <input type="text" id="nom_sku" placeholder="Артикул (SKU)" autocomplete="off">
                 <input type="text" id="nom_name" placeholder="Название (опционально)" autocomplete="off">
@@ -100,7 +93,7 @@
             </div>
         </div>
         <div class="panel">
-            <h3>Список артикулов</h3>
+            <h3>Список артикулов и остатки</h3>
             <input type="text" id="nom_search" placeholder="Поиск по SKU или названию..." oninput="filterNomenclature()" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid var(--border); border-radius: 6px;">
             <div id="nom_list_loader" style="display: none;"><span class="loader"></span> Загрузка...</div>
             <table>
@@ -108,6 +101,7 @@
                     <tr>
                         <th>Артикул (SKU)</th>
                         <th>Название</th>
+                        <th>Наличие (общее)</th>
                     </tr>
                 </thead>
                 <tbody id="nom_table_body"></tbody>
@@ -119,17 +113,14 @@
     <div id="tab-topo" class="tab-content">
         <div class="panel">
             <h3>Быстрый поиск</h3>
-            
             <div class="form-row">
                 <input type="text" id="topo_find_sku" placeholder="Поиск по артикулу (где лежит)..." autocomplete="off">
                 <button onclick="findSkuLocation()" style="background: var(--primary);">Найти SKU</button>
             </div>
-            
             <div class="form-row" style="margin-top: 10px;">
                 <input type="text" id="topo_find_address" placeholder="Поиск по адресу (что лежит в ячейке)..." autocomplete="off">
                 <button onclick="findAddressContent()" style="background: var(--success);">Найти ячейку</button>
             </div>
-
             <div id="topo_find_result" style="margin-top: 15px;"></div>
         </div>
         
@@ -154,7 +145,6 @@
                 <button onclick="loadHistory()" style="background: var(--primary);">Показать историю</button>
             </div>
             <div id="hist_loader" style="display: none; margin-top: 15px;"><span class="loader"></span> Поиск...</div>
-            
             <table style="margin-top: 15px; display: none;" id="hist_table">
                 <thead>
                     <tr>
@@ -168,7 +158,6 @@
             </table>
         </div>
     </div>
-
 </div>
 
 <script>
@@ -177,9 +166,6 @@
     let allNomenclature = []; 
     let allTopology = [];     
 
-    // =====================================================================
-    // ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК
-    // =====================================================================
     function openTab(tabId) {
         document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
         document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
@@ -187,9 +173,8 @@
         event.target.classList.add('active');
         document.getElementById(tabId).classList.add('active');
 
-        // ВСЕГДА перезагружаем данные при входе на вкладку с индикатором загрузки
         if (tabId === 'tab-nom') loadDashboardNomenclature();
-        if (tabId === 'tab-topo') loadTopology(true); // true = принудительно показываем загрузку
+        if (tabId === 'tab-topo') loadTopology(true);
     }
 
     // =====================================================================
@@ -197,7 +182,7 @@
     // =====================================================================
     function loadDashboardNomenclature() {
         document.getElementById('nom_list_loader').style.display = 'block';
-        document.getElementById('nom_table_body').innerHTML = ''; // Очищаем старую таблицу, чтобы был виден спиннер
+        document.getElementById('nom_table_body').innerHTML = '';
 
         fetch(`${API_URL}?action=dash_getNomenclature`)
             .then(res => res.json())
@@ -206,21 +191,26 @@
                 renderNomenclatureTable(allNomenclature);
                 document.getElementById('nom_list_loader').style.display = 'none';
             })
-            .catch(err => {
-                console.error('Ошибка загрузки номенклатуры', err);
-                document.getElementById('nom_list_loader').style.display = 'none';
-            });
+            .catch(err => console.error('Ошибка загрузки номенклатуры', err));
     }
 
     function renderNomenclatureTable(items) {
         const tbody = document.getElementById('nom_table_body');
         tbody.innerHTML = '';
         if (items.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="2" style="text-align: center; color: #999;">Нет данных</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; color: #999;">Нет данных</td></tr>';
             return;
         }
         items.forEach(item => {
-            tbody.innerHTML += `<tr><td><b>${item.sku}</b></td><td>${item.name || '<span style="color: #ccc;">—</span>'}</td></tr>`;
+            // Красим остаток: если 0 - красный, если больше - зеленый
+            let stockClass = Number(item.total) > 0 ? 'stock-high' : 'stock-low';
+            tbody.innerHTML += `
+                <tr>
+                    <td><b>${item.sku}</b></td>
+                    <td>${item.name || '<span style="color: #ccc;">—</span>'}</td>
+                    <td class="${stockClass}">${item.total || 0} шт.</td>
+                </tr>
+            `;
         });
     }
 
@@ -242,7 +232,7 @@
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
-                    alert('Сохранено!');
+                    alert('Артикул добавлен/обновлен!');
                     document.getElementById('nom_sku').value = '';
                     document.getElementById('nom_name').value = '';
                     loadDashboardNomenclature(); 
@@ -258,7 +248,7 @@
     function loadTopology(showLoader = false) {
         if (showLoader) {
             document.getElementById('topo_loader').style.display = 'block';
-            document.getElementById('topo_grouped_list').innerHTML = ''; // Очищаем список
+            document.getElementById('topo_grouped_list').innerHTML = '';
         }
 
         fetch(`${API_URL}?action=dash_getTopology`)
