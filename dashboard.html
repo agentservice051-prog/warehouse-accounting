@@ -63,9 +63,26 @@
         .btn-refresh { background: var(--primary); color: white; border: none; padding: 8px 16px; border-radius: 5px; font-weight: bold; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 5px; }
         .btn-refresh:hover { background: #1f618d; }
         
-        /* Стили для остатков */
         .stock-high { color: var(--success); font-weight: bold; }
         .stock-low { color: var(--danger); font-weight: bold; }
+
+        /* Стили для инвентаризации на дашборде */
+        .audit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px; }
+        .audit-card { border: 1px solid var(--border); border-radius: 8px; padding: 15px; background: #fff; }
+        .audit-card-header { font-weight: bold; font-size: 16px; margin-bottom: 10px; color: var(--primary); border-bottom: 1px solid #eee; padding-bottom: 5px; }
+        .audit-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f9f9f9; font-size: 14px; }
+        .audit-item:last-child { border-bottom: none; }
+        .audit-plan { color: #666; font-size: 12px; margin-left: 5px; }
+        .diff-positive { color: var(--success); font-weight: bold; }
+        .diff-negative { color: var(--danger); font-weight: bold; }
+
+        /* Модальное окно авторизации */
+        .auth-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+        .auth-content { background: white; padding: 30px; border-radius: 10px; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+        .auth-content h2 { margin-bottom: 20px; color: var(--primary); font-size: 22px; }
+        .auth-content input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid var(--border); border-radius: 6px; font-size: 16px; }
+        .auth-content button { width: 100%; padding: 12px; background: var(--primary); color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; }
+        .auth-error { color: var(--danger); margin-bottom: 10px; display: none; }
     </style>
 </head>
 <body>
@@ -80,6 +97,7 @@
         <button class="tab-btn active" onclick="openTab('tab-nom')">Номенклатура</button>
         <button class="tab-btn" onclick="openTab('tab-topo')">Топология адресов</button>
         <button class="tab-btn" onclick="openTab('tab-history')">История движения</button>
+        <button class="tab-btn" onclick="requestAuditAccess()">Инвентаризация 🔒</button>
     </div>
 
     <!-- ВКЛАДКА: НОМЕНКЛАТУРА -->
@@ -126,13 +144,13 @@
         
         <div class="panel">
             <h3 style="display: flex; justify-content: space-between; align-items: center;">
-                Топология склада (сгруппировано по ячейкам)
+                Топология склада
                 <button class="btn-refresh" onclick="loadTopology(true)">
                     <span style="font-size: 16px;">↻</span> Обновить
                 </button>
             </h3>
             <div id="topo_loader" style="display: none;"><span class="loader"></span> Загрузка...</div>
-            <div id="topo_grouped_list"></div>
+            <div id="topo_grouped_list" class="topo-group"></div>
         </div>
     </div>
 
@@ -158,6 +176,36 @@
             </table>
         </div>
     </div>
+
+    <!-- ВКЛАДКА: ИНВЕНТАРИЗАЦИЯ (скрытая до авторизации) -->
+    <div id="tab-audit" class="tab-content">
+        <div class="panel">
+            <h3 style="display: flex; justify-content: space-between; align-items: center;">
+                Отчет по инвентаризации
+                <button class="btn-refresh" onclick="loadAuditData(true)">
+                    <span style="font-size: 16px;">↻</span> Обновить
+                </button>
+            </h3>
+            <div style="background: #e8f4fd; padding: 10px; border-radius: 5px; margin-bottom: 15px; font-size: 14px; color: #2980b9;">
+                ⚠️ Внимание! Кнопка ниже перезапишет остатки в листе "Инвентарь" фактическими данными из последней инвентаризации. Это действие необратимо.
+                <button onclick="applyAuditResults()" style="margin-top: 10px; width: 100%; padding: 12px; background: var(--danger); color: white; border: none; border-radius: 5px; font-weight: bold; cursor: pointer;">ПЕРЕЗАПИСАТЬ ОСТАТКИ (ИНВЕНТАРЬ)</button>
+            </div>
+            <div id="audit_loader" style="display: none;"><span class="loader"></span> Загрузка...</div>
+            <div id="audit_grouped_list" class="audit-grid"></div>
+        </div>
+    </div>
+
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО АВТОРИЗАЦИИ -->
+<div id="authModal" class="auth-modal hidden">
+    <div class="auth-content">
+        <h2>Вход в инвентаризацию</h2>
+        <div id="authError" class="auth-error">Неверный логин или пароль</div>
+        <input type="text" id="authLogin" placeholder="Логин" autocomplete="off">
+        <input type="password" id="authPassword" placeholder="Пароль">
+        <button onclick="checkAuth()">Войти</button>
+    </div>
 </div>
 
 <script>
@@ -166,6 +214,47 @@
     let allNomenclature = []; 
     let allTopology = [];     
 
+    // =====================================================================
+    // АВТОРИЗАЦИЯ ДЛЯ ИНВЕНТАРИЗАЦИИ (ПРОСТАЯ)
+    // =====================================================================
+    const AUTH_LOGIN = 'admin';
+    const AUTH_PASS = '12345';
+
+    function requestAuditAccess() {
+        document.getElementById('authModal').classList.remove('hidden');
+        document.getElementById('authLogin').value = '';
+        document.getElementById('authPassword').value = '';
+        document.getElementById('authError').style.display = 'none';
+        document.getElementById('authLogin').focus();
+    }
+
+    function checkAuth() {
+        const login = document.getElementById('authLogin').value.trim();
+        const pass = document.getElementById('authPassword').value.trim();
+
+        if (login === AUTH_LOGIN && pass === AUTH_PASS) {
+            document.getElementById('authModal').classList.add('hidden');
+            // Снимаем выделение с других вкладок и активируем вкладку инвентаризации
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            // Находим кнопку инвентаризации и делаем активной (это не совсем правильный способ, но сработает)
+            // Лучше просто программно открыть вкладку
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.getElementById('tab-audit').classList.add('active');
+            
+            // Визуально снимаем активность со всех кнопок и подсвечиваем эту
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            // Так как кнопки нет в массиве из-за onclick, мы найдем её по тексту
+            Array.from(document.querySelectorAll('.tab-btn')).find(b => b.innerText.includes('Инвентаризация')).classList.add('active');
+
+            loadAuditData(true);
+        } else {
+            document.getElementById('authError').style.display = 'block';
+        }
+    }
+
+    // =====================================================================
+    // ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК
+    // =====================================================================
     function openTab(tabId) {
         document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
         document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
@@ -175,6 +264,7 @@
 
         if (tabId === 'tab-nom') loadDashboardNomenclature();
         if (tabId === 'tab-topo') loadTopology(true);
+        // Инвентаризация открывается только после авторизации!
     }
 
     // =====================================================================
@@ -202,7 +292,6 @@
             return;
         }
         items.forEach(item => {
-            // Красим остаток: если 0 - красный, если больше - зеленый
             let stockClass = Number(item.total) > 0 ? 'stock-high' : 'stock-low';
             tbody.innerHTML += `
                 <tr>
@@ -389,6 +478,85 @@
                     });
                 }
                 document.getElementById('hist_table').style.display = 'table';
+            });
+    }
+
+    // =====================================================================
+    // 4. ВКЛАДКА: ИНВЕНТАРИЗАЦИЯ (НОВАЯ)
+    // =====================================================================
+    function loadAuditData(showLoader = false) {
+        if (showLoader) {
+            document.getElementById('audit_loader').style.display = 'block';
+            document.getElementById('audit_grouped_list').innerHTML = '';
+        }
+
+        fetch(`${API_URL}?action=dash_getAuditData`)
+            .then(res => res.json())
+            .then(data => {
+                renderAuditData(data);
+                document.getElementById('audit_loader').style.display = 'none';
+            })
+            .catch(err => {
+                console.error('Ошибка загрузки инвентаризации', err);
+                document.getElementById('audit_loader').style.display = 'none';
+            });
+    }
+
+    function renderAuditData(groupedData) {
+        const container = document.getElementById('audit_grouped_list');
+        container.innerHTML = '';
+
+        if (groupedData.length === 0) {
+            container.innerHTML = '<p style="text-align: center; color: #999; grid-column: 1 / -1;">Нет данных для инвентаризации</p>';
+            return;
+        }
+
+        groupedData.forEach(group => {
+            let card = `<div class="audit-card">
+                            <div class="audit-card-header">Ячейка: ${group.address}</div>`;
+            
+            group.items.forEach(item => {
+                let diffClass = item.diff >= 0 ? 'diff-positive' : 'diff-negative';
+                let diffText = item.diff > 0 ? `+${item.diff}` : item.diff;
+                
+                card += `<div class="audit-item">
+                            <div>
+                                <b>${item.sku}</b>
+                                <span class="audit-plan">(план: ${item.plan})</span>
+                            </div>
+                            <div style="text-align: right;">
+                                Факт: <b>${item.fact}</b> 
+                                <span class="${diffClass}">(${diffText})</span>
+                            </div>
+                         </div>`;
+            });
+            
+            card += `</div>`;
+            container.innerHTML += card;
+        });
+    }
+
+    function applyAuditResults() {
+        if (!confirm('ВНИМАНИЕ! Вы уверены, что хотите перезаписать остатки в листе "Инвентарь" на основе последней инвентаризации? Это действие нельзя отменить.')) return;
+
+        const btn = event.target;
+        btn.disabled = true;
+        btn.innerText = 'Ждите...';
+
+        fetch(`${API_URL}?action=dash_applyAudit`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Остатки успешно перезаписаны!');
+                    loadAuditData(true); // Обновляем отчет
+                } else {
+                    alert('Ошибка: ' + data.error);
+                }
+            })
+            .catch(err => alert('Ошибка сети: ' + err))
+            .finally(() => {
+                btn.disabled = false;
+                btn.innerText = 'ПЕРЕЗАПИСАТЬ ОСТАТКИ (ИНВЕНТАРЬ)';
             });
     }
 
