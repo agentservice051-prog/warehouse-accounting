@@ -7,62 +7,57 @@
     <script src="https://unpkg.com/html5-qrcode"></script>
     <style>
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 0; margin: 0; background: #2c3e50; color: #333; overflow-x: hidden; }
-        
         .app-container { max-width: 100%; margin: 0 auto; min-height: 100vh; background: #ecf0f1; display: flex; flex-direction: column; position: relative; }
-        
         .header { background: #34495e; color: white; padding: 8px 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); position: sticky; top: 0; z-index: 100; min-height: 48px; }
         .back-btn { background: #e67e22; color: white; border: none; padding: 6px 10px; border-radius: 5px; font-size: 13px; font-weight: bold; cursor: pointer; position: absolute; left: 10px; width: auto; z-index: 10; }
         .header-center { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; }
         .header h2 { margin: 0 0 5px 0; font-size: 16px; text-align: center; padding-left: 40px; padding-right: 40px; }
-        
         .mode-switch { display: flex; background: #2c3e50; border-radius: 20px; padding: 2px; cursor: pointer; border: 1px solid #1a252f; }
         .mode-btn { padding: 3px 10px; border-radius: 15px; font-size: 11px; font-weight: bold; color: #bdc3c7; display: flex; align-items: center; gap: 4px; transition: all 0.2s; }
         .mode-btn.active { background: #ecf0f1; color: #2c3e50; box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
         .mode-btn svg { width: 12px; height: 12px; fill: currentColor; }
-
         .screen { display: none; padding: 10px; flex-grow: 1; }
         .screen.active { display: block; }
-
         .menu-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
         .menu-btn { padding: 18px; font-size: 16px; font-weight: bold; color: white; border: none; border-radius: 8px; cursor: pointer; text-align: left; box-shadow: 0 2px 4px rgba(0,0,0,0.1); width: 100%; }
         .menu-btn.m1 { background: #e67e22; } .menu-btn.m2 { background: #d35400; }
         .menu-btn.m3 { background: #2980b9; } .menu-btn.m4 { background: #f1c40f; color: #333; }
-
+        .menu-btn.m5 { background: #8e44ad; }
         input, button { padding: 10px; margin: 4px 0; font-size: 15px; width: 100%; box-sizing: border-box; border-radius: 5px; border: 1px solid #bdc3c7; }
         button { cursor: pointer; font-weight: bold; border: none; color: white; transition: background 0.3s; }
         button:disabled { background: #95a5a6 !important; cursor: not-allowed; }
-        
         .hidden { display: none !important; }
         .operation-box { background: white; padding: 12px; border-radius: 8px; margin-bottom: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
         .scanner-input { font-size: 16px; border: 3px solid #2980b9; text-align: center; background-color: #e3f2fd; margin-bottom: 10px; width: 100%; }
-
         .item-card { padding: 12px; border: 2px solid #eee; border-radius: 6px; margin-bottom: 8px; cursor: pointer; background: #fff; display: flex; justify-content: space-between; align-items: center; }
         .item-card.selected { border-color: #2980b9; background-color: #e3f2fd; box-shadow: 0 2px 8px rgba(41, 128, 185, 0.3); }
         .item-card .sku { font-weight: bold; font-size: 14px; }
         .item-card .qty { font-weight: bold; color: #27ae60; font-size: 16px; }
-
         .sku-search-container { position: relative; }
         #rec_skuDropdown { position: absolute; top: 100%; left: 0; width: 100%; background: white; border: 1px solid #ccc; max-height: 200px; overflow-y: auto; z-index: 10; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
         .sku-option { padding: 10px; cursor: pointer; border-bottom: 1px solid #eee; font-size: 14px; }
-
-        /* ИСПРАВЛЕНО: Базовое модальное окно имеет z-index 1000 */
         .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 1000; overflow-y: auto; padding: 10px; }
         .modal-content { background: white; padding: 15px; border-radius: 10px; width: 100%; max-width: 400px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
         .modal-item-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; }
         .modal-item-row input { width: 70px; margin: 0; padding: 6px; text-align: center; }
-
         .btn-green { background: #27ae60; } .btn-red { background: #c0392b; }
         .btn-blue { background: #2980b9; } .btn-orange { background: #e67e22; }
-
         #toastContainer { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 3000; display: flex; flex-direction: column; gap: 8px; width: 90%; max-width: 400px; pointer-events: none; }
         .toast { padding: 12px; border-radius: 8px; color: white; font-weight: bold; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.15); opacity: 0; transform: translateY(20px); transition: all 0.3s ease; font-size: 14px; }
         .toast.show { opacity: 1; transform: translateY(0); }
         .toast.success { background: #2ecc71; }
         .toast.error { background: #e74c3c; }
-
-        /* ИСПРАВЛЕНО: Окно камеры имеет z-index 2000, чтобы перекрывать окно перемещения */
         #cameraModal { z-index: 2000; background: rgba(0,0,0,0.9); }
         #cameraReader { width: 100%; border-radius: 8px; overflow: hidden; margin-top: 10px; min-height: 250px; background: #000; }
+        
+        /* Стили для инвентаризации */
+        .audit-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; padding: 15px 0; border-bottom: 1px solid #eee; }
+        .audit-row .info { flex-grow: 1; min-width: 150px; }
+        .audit-row .sku { font-weight: bold; font-size: 16px; }
+        .audit-row .name { font-size: 13px; color: #666; }
+        .audit-row .input-group { display: flex; align-items: center; gap: 10px; margin-top: 5px; width: 100%; }
+        .audit-row input { width: 80px; margin: 0; padding: 8px; font-size: 16px; text-align: center; }
+        .audit-row button { width: auto; padding: 8px 15px; background: #27ae60; }
     </style>
 </head>
 <body>
@@ -87,8 +82,9 @@
         <div class="menu-list">
             <button class="menu-btn m1" onclick="switchScreen('screen-receive', 'Приёмка')">Приёмка</button>
             <button class="menu-btn m2" onclick="switchScreen('screen-shipment', 'Отгрузка')">Отгрузка</button>
-            <button class="menu-btn m3" onclick="switchScreen('screen-move', 'Перемещение')">Перемещение по ячейкам</button>
-            <button class="menu-btn m4" onclick="switchScreen('screen-inventory', 'Инвентаризация')">Инвентаризация</button>
+            <button class="menu-btn m3" onclick="switchScreen('screen-move', 'Перемещение по ячейкам')">Перемещение по ячейкам</button>
+            <button class="menu-btn m4" onclick="switchScreen('screen-inventory', 'Информация о ячейке')">Информация о ячейке</button>
+            <button class="menu-btn m5" onclick="switchScreen('screen-audit', 'Инвентаризация')">Инвентаризация</button>
         </div>
     </div>
 
@@ -153,7 +149,7 @@
         </div>
     </div>
 
-    <!-- ИНВЕНТАРИЗАЦИЯ -->
+    <!-- ИНФОРМАЦИЯ О ЯЧЕЙКЕ (бывшая Инвентаризация) -->
     <div id="screen-inventory" class="screen">
         <div style="position: relative;">
             <input type="text" id="inv_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
@@ -167,9 +163,26 @@
             <div id="inv_itemsList"><p style="color: #666;">Нет данных...</p></div>
         </div>
     </div>
+
+    <!-- ИНВЕНТАРИЗАЦИЯ (новая) -->
+    <div id="screen-audit" class="screen">
+        <div style="position: relative;">
+            <input type="text" id="audit_scanner" class="scanner-input" placeholder="Отсканируйте ячейку для пересчета..." autocomplete="off">
+            <button id="audit_cameraBtn" class="btn-camera hidden" onclick="openCamera('audit')" style="position: absolute; right: 8px; top: 6px; width: 36px; height: 36px; padding: 0; border-radius: 50%; background: #8e44ad; display: flex; align-items: center; justify-content: center;">
+                <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: white;"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg>
+            </button>
+        </div>
+        <div class="operation-box">
+            <h4>Инвентаризация ячейки</h4>
+            <p>Ячейка: <b id="audit_cellAddr" style="color: #8e44ad;">Не выбрана</b></p>
+            <div id="audit_itemsList"><p style="color: #666;">Отсканируйте ячейку...</p></div>
+            <button id="btnSaveAudit" class="btn-orange hidden" style="margin-top: 15px;" onclick="saveAuditResults()">Подтвердить инвентаризацию</button>
+        </div>
+    </div>
+
 </div>
 
-<!-- МОДАЛЬНОЕ ОКНО КАМЕРЫ (высокий приоритет) -->
+<!-- МОДАЛЬНОЕ ОКНО КАМЕРЫ -->
 <div id="cameraModal" class="modal hidden">
     <div class="modal-content" style="max-width: 350px;">
         <h3 style="text-align: center; margin-top: 0; font-size: 16px;">Сканирование камерой</h3>
@@ -208,7 +221,7 @@
     </div>
 </div>
 
-<!-- КОНТЕЙНЕР ДЛЯ УВЕДОМЛЕНИЙ (самый верхний слой) -->
+<!-- КОНТЕЙНЕР ДЛЯ УВЕДОМЛЕНИЙ -->
 <div id="toastContainer"></div>
 
 <script>
@@ -220,6 +233,7 @@
     let moveSourceAddress = '';
     let selectedShipmentItems = [];
     let selectedMoveItems = [];
+    let currentAuditAddress = ''; // Для инвентаризации
 
     let html5QrCode = null;
     let cameraTargetField = '';
@@ -322,10 +336,8 @@
     }
 
     function onCameraScanSuccess(decodedText, decodedResult) {
-        // 1. Сразу скрываем окно камеры
         document.getElementById('cameraModal').classList.add('hidden');
         
-        // 2. Останавливаем поток
         if (html5QrCode) {
             html5QrCode.stop().then(() => {
                 document.getElementById('cameraReader').innerHTML = '';
@@ -348,13 +360,11 @@
                 input.value = address;
                 input.style.border = "3px solid #27ae60";
                 input.dispatchEvent(new Event('change'));
-                // Возвращаем фокус на кнопку подтверждения, чтобы клавиатура не выезжала
                 document.getElementById('btnConfirmMove').focus();
             } else {
                 const inputId = cameraTargetField + '_scanner';
                 const input = document.getElementById(inputId);
                 
-                // Проверка адреса
                 if (!allowedAddresses.includes(address)) {
                     showToast(`Ошибка: Ячейки '${address}' не существует!`, 'error');
                     input.value = '';
@@ -378,6 +388,9 @@
                 } else if (cameraTargetField === 'inv') {
                     document.getElementById('inv_cellAddr').innerText = address;
                     loadItemsForInventory(address);
+                } else if (cameraTargetField === 'audit') {
+                    document.getElementById('audit_cellAddr').innerText = address;
+                    loadItemsForAudit(address);
                 }
                 
                 setTimeout(() => { input.value = ''; }, 100);
@@ -385,9 +398,7 @@
         }, 100);
     }
 
-    function onCameraScanError(err) {
-        // Игнорируем
-    }
+    function onCameraScanError(err) {}
 
     function closeCamera() {
         document.getElementById('cameraModal').classList.add('hidden');
@@ -459,6 +470,12 @@
             document.getElementById('inv_cellAddr').innerText = 'Не выбрана';
             document.getElementById('inv_itemsList').innerHTML = '<p style="color: #666;">Нет данных...</p>';
         }
+        else if (screenId === 'screen-audit') {
+            document.getElementById('audit_cellAddr').innerText = 'Не выбрана';
+            document.getElementById('audit_itemsList').innerHTML = '<p style="color: #666;">Отсканируйте ячейку...</p>';
+            document.getElementById('btnSaveAudit').classList.add('hidden');
+            currentAuditAddress = '';
+        }
     }
 
     function switchScreen(screenId, title) {
@@ -473,6 +490,7 @@
         else if (screenId === 'screen-shipment') activeScannerId = 'ship_scanner';
         else if (screenId === 'screen-move') activeScannerId = 'mov_scanner';
         else if (screenId === 'screen-inventory') activeScannerId = 'inv_scanner';
+        else if (screenId === 'screen-audit') activeScannerId = 'audit_scanner';
 
         document.getElementById(activeScannerId).focus();
         document.getElementById(activeScannerId).value = '';
@@ -483,6 +501,7 @@
         else if (activeScannerId === 'ship_scanner') resetScreen('screen-shipment');
         else if (activeScannerId === 'mov_scanner') resetScreen('screen-move');
         else if (activeScannerId === 'inv_scanner') resetScreen('screen-inventory');
+        else if (activeScannerId === 'audit_scanner') resetScreen('screen-audit');
 
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         document.getElementById('screen-menu').classList.add('active');
@@ -493,7 +512,7 @@
     }
 
     // =====================================================================
-    // ОБРАБОТКА СКАНИРОВАНИЯ (Аппаратное)
+    // ОБРАБОТКА СКАНИРОВАНИЯ
     // =====================================================================
     document.addEventListener('change', function(e) {
         if (e.target.classList.contains('scanner-input')) {
@@ -523,6 +542,10 @@
             else if (e.target.id === 'inv_scanner') {
                 document.getElementById('inv_cellAddr').innerText = address;
                 loadItemsForInventory(address);
+            }
+            else if (e.target.id === 'audit_scanner') {
+                document.getElementById('audit_cellAddr').innerText = address;
+                loadItemsForAudit(address);
             }
         }
     });
@@ -847,6 +870,89 @@
                     `;
                 });
             });
+    }
+
+    // =====================================================================
+    // ИНВЕНТАРИЗАЦИЯ (НОВАЯ)
+    // =====================================================================
+    function loadItemsForAudit(address) {
+        const listDiv = document.getElementById('audit_itemsList');
+        const saveBtn = document.getElementById('btnSaveAudit');
+        listDiv.innerHTML = '<p>Загрузка...</p>';
+        saveBtn.classList.add('hidden');
+        currentAuditAddress = address;
+
+        fetch(`${API_URL}?action=getAuditItems&address=${encodeURIComponent(address)}`)
+            .then(res => res.json())
+            .then(data => {
+                listDiv.innerHTML = '';
+                if (data.length === 0) {
+                    listDiv.innerHTML = '<p style="color:#666; font-size: 16px;">Ячейка пуста. Нечего считать.</p>';
+                    return;
+                }
+
+                data.forEach((item, index) => {
+                    let nameStr = (item.name && item.name !== 'Название (заполнить)') ? `<div class="name">${item.name}</div>` : '';
+                    listDiv.innerHTML += `
+                        <div class="audit-row">
+                            <div class="info">
+                                <div class="sku">${item.sku}</div>
+                                ${nameStr}
+                            </div>
+                            <div class="input-group">
+                                <input type="number" id="audit_qty_${index}" placeholder="Факт" min="0">
+                            </div>
+                        </div>
+                    `;
+                });
+
+                saveBtn.classList.remove('hidden');
+            })
+            .catch(err => {
+                listDiv.innerHTML = '<p style="color: red;">Ошибка загрузки</p>';
+                console.error(err);
+            });
+    }
+
+    async function saveAuditResults() {
+        if (!currentAuditAddress) return;
+        
+        const inputs = document.querySelectorAll('#audit_itemsList input');
+        let auditData = [];
+
+        for (let i = 0; i < inputs.length; i++) {
+            const val = inputs[i].value;
+            if (val === '') {
+                showToast('Введите количество для всех артикулов (если нет - поставьте 0)', 'error');
+                return;
+            }
+            const factQty = Number(val);
+            // Получаем SKU из HTML
+            const sku = document.querySelectorAll('#audit_itemsList .sku')[i].innerText;
+            auditData.push({ sku: sku, fact: factQty });
+        }
+
+        lockButton('btnSaveAudit', 'Подтвердить инвентаризацию');
+
+        try {
+            const res = await fetch(`${API_URL}?action=saveAudit&address=${encodeURIComponent(currentAuditAddress)}&data=${encodeURIComponent(JSON.stringify(auditData))}`);
+            const result = await res.json();
+
+            if (result.success) {
+                showToast('Инвентаризация сохранена!', 'success');
+                // Очищаем форму после успешного сохранения
+                document.getElementById('audit_itemsList').innerHTML = '<p style="color: #666;">Данные сохранены. Отсканируйте следующую ячейку.</p>';
+                document.getElementById('btnSaveAudit').classList.add('hidden');
+                document.getElementById('audit_cellAddr').innerText = 'Не выбрана';
+                currentAuditAddress = '';
+            } else {
+                showToast('Ошибка сохранения: ' + result.error, 'error');
+            }
+        } catch (err) {
+            showToast('Ошибка сети: ' + err, 'error');
+        } finally {
+            unlockButton('btnSaveAudit', 'Подтвердить инвентаризацию');
+        }
     }
 
     window.onload = function() {
