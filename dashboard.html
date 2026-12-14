@@ -60,6 +60,11 @@
         .toggle-btn { padding: 12px 20px; font-size: 16px; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; width: 100%; margin-top: 10px; }
         .toggle-btn.off { background: var(--danger); color: white; }
         .toggle-btn.on { background: var(--success); color: white; }
+        /* Стили для строк с низким остатком */
+.row-low-stock { background-color: #fdecea !important; } /* Приятный красный */
+.row-warning-stock { background-color: #fff9e6 !important; } /* Приятный желтый */
+.row-low-stock td:first-child { border-left: 4px solid #e74c3c; }
+.row-warning-stock td:first-child { border-left: 4px solid #f39c12; }
     </style>
 </head>
 <body>
@@ -272,23 +277,34 @@
     }
 
     function renderNomenclatureTable(items) {
-        const tbody = document.getElementById('nom_table_body');
-        tbody.innerHTML = '';
-        if (items.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; color: #999;">Нет данных</td></tr>';
-            return;
-        }
-        items.forEach(item => {
-            let stockClass = Number(item.total) > 0 ? 'stock-high' : 'stock-low';
-            tbody.innerHTML += `
-                <tr>
-                    <td><b>${item.sku}</b></td>
-                    <td>${item.name || '<span style="color: #ccc;">—</span>'}</td>
-                    <td class="${stockClass}">${item.total || 0} шт.</td>
-                </tr>
-            `;
-        });
+    const tbody = document.getElementById('nom_table_body');
+    tbody.innerHTML = '';
+    if (items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; color: #999;">Нет данных</td></tr>';
+        return;
     }
+    items.forEach(item => {
+        let stockClass = Number(item.total) > 0 ? 'stock-high' : 'stock-low';
+        let rowClass = '';
+        
+        // Логика подсветки по минимальному остатку
+        if (item.minStock && item.minStock > 0) {
+            if (item.total < item.minStock) {
+                rowClass = 'row-low-stock'; // Красный
+            } else if (item.total <= item.minStock * 1.2) {
+                rowClass = 'row-warning-stock'; // Желтый (до +20%)
+            }
+        }
+        
+        tbody.innerHTML += `
+            <tr class="${rowClass}">
+                <td><b>${item.sku}</b></td>
+                <td>${item.name || '<span style="color: #ccc;">—</span>'}</td>
+                <td class="${stockClass}">${item.total || 0} шт.</td>
+            </tr>
+        `;
+    });
+}
 
     function filterNomenclature() {
         const query = document.getElementById('nom_search').value.trim().toLowerCase();
