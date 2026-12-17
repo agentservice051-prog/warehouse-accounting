@@ -56,6 +56,21 @@
         .audit-row .input-group { display: flex; align-items: center; gap: 10px; margin-top: 5px; width: 100%; }
         .audit-row input { width: 80px; margin: 0; padding: 8px; font-size: 16px; text-align: center; }
         .audit-row button { width: auto; padding: 8px 15px; background: #27ae60; }
+
+        /* Стили для списка приемки (корзины) */
+        .receive-basket-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .receive-basket-item .sku { font-weight: bold; font-size: 15px; flex-grow: 1; }
+        .receive-basket-item input { width: 80px; margin: 0 10px; padding: 6px; text-align: center; }
+        .receive-basket-item .remove-btn { background: #e74c3c; padding: 4px 8px; border-radius: 4px; width: auto; font-size: 12px; }
+        .add-btn { background: #3498db; margin-top: 5px; }
+        #receiveBasketList { margin-top: 10px; }
+        #btnReceiveAll { margin-top: 15px; background: #27ae60; }
     </style>
 </head>
 <body>
@@ -86,7 +101,7 @@
         </div>
     </div>
 
-    <!-- ПРИЕМКА -->
+    <!-- ПРИЕМКА (обновлённая) -->
     <div id="screen-receive" class="screen">
         <div style="position: relative;">
             <input type="text" id="rec_scanner" class="scanner-input" placeholder="Отсканируйте ячейку..." autocomplete="off">
@@ -105,7 +120,14 @@
             <input type="hidden" id="rec_selectedSku" value="">
             <label>Количество:</label>
             <input type="number" id="rec_qty" placeholder="Кол-во" min="1">
-            <button class="btn-green" id="btnReceive" onclick="doReceive()">Принять на склад</button>
+            <button class="btn-green add-btn" id="btnAddToList" onclick="addToBasket()">+ Добавить в приёмку</button>
+        </div>
+
+        <!-- Корзина приемки -->
+        <div class="operation-box" id="receiveBasketPanel" style="display: none;">
+            <h4>Корзина приёмки</h4>
+            <div id="receiveBasketList"></div>
+            <button class="btn-green" id="btnReceiveAll" onclick="processReceiveBasket()">Принять всё на склад</button>
         </div>
     </div>
 
@@ -230,6 +252,7 @@
     let selectedMoveItems = [];
     let currentAuditAddress = ''; 
     let appName = 'Склад';
+    let receiveBasket = []; // НОВОЕ: корзина для приёмки
 
     let html5QrCode = null;
     let cameraTargetField = '';
@@ -376,6 +399,9 @@
             document.getElementById('rec_selectedSku').value = '';
             document.getElementById('rec_qty').value = '';
             document.getElementById('rec_skuDropdown').classList.add('hidden');
+            // Очищаем корзину при переходе на экран
+            receiveBasket = [];
+            renderReceiveBasket();
         } else if (screenId === 'screen-shipment') {
             document.getElementById('ship_cellAddr').innerText = 'Не выбрана';
             document.getElementById('ship_itemsList').innerHTML = '';
@@ -485,26 +511,103 @@
         dropdown.classList.remove('hidden');
     });
 
-    function doReceive() {
-        const address = document.getElementById('rec_cellAddr').dataset.address;
+    // =====================================================================
+    // НОВАЯ ЛОГИКА ПРИЁМКИ (КОРЗИНА)
+    // =====================================================================
+    function addToBasket() {
         const sku = document.getElementById('rec_selectedSku').value.trim();
         const qty = Number(document.getElementById('rec_qty').value);
-        if (!address) return showToast('Отсканируйте ячейку!', 'error');
         if (!sku) return showToast('Выберите артикул!', 'error');
         if (!qty || qty <= 0) return showToast('Введите количество!', 'error');
-        lockButton('btnReceive', 'Принять на склад');
-        fetch(`${API_URL}?action=update&address=${encodeURIComponent(address)}&sku=${encodeURIComponent(sku)}&qty=${qty}&type=add`)
-            .then(res => res.json()).then(data => {
-                if (data.success) {
-                    showToast('Товар успешно принят!', 'success');
-                    document.getElementById('rec_qty').value = '';
-                    document.getElementById('rec_skuSearch').value = '';
-                    document.getElementById('rec_selectedSku').value = '';
-                } else { showToast('Ошибка: ' + data.error, 'error'); }
-            }).catch(err => showToast('Ошибка сети: ' + err, 'error'))
-            .finally(() => { unlockButton('btnReceive', 'Принять на склад'); });
+
+        // Проверяем, нет ли уже такого SKU в корзине
+        const existing = receiveBasket.find(item => item.sku === sku);
+        if (existing) {
+            existing.qty += qty;
+        } else {
+            receiveBasket.push({ sku: sku, qty: qty });
+        }
+
+        // Очищаем поле
+        document.getElementById('rec_skuSearch').value = '';
+        document.getElementById('rec_selectedSku').value = '';
+        document.getElementById('rec_qty').value = '';
+        document.getElementById('rec_skuDropdown').classList.add('hidden');
+
+        renderReceiveBasket();
+        showToast('Добавлено в корзину', 'success');
     }
 
+    function renderReceiveBasket() {
+        const panel = document.getElementById('receiveBasketPanel');
+        const list = document.getElementById('receiveBasketList');
+        
+        if (receiveBasket.length === 0) {
+            panel.style.display = 'none';
+            return;
+        }
+        panel.style.display = 'block';
+        list.innerHTML = '';
+
+        receiveBasket.forEach((item, index) => {
+            const row = document.createElement('div');
+            row.className = 'receive-basket-item';
+            row.innerHTML = `
+                <div class="sku">${item.sku}</div>
+                <input type="number" id="basket_qty_${index}" value="${item.qty}" min="1">
+                <button class="remove-btn" onclick="removeFromBasket(${index})">✕</button>
+            `;
+            list.appendChild(row);
+        });
+    }
+
+    function removeFromBasket(index) {
+        receiveBasket.splice(index, 1);
+        renderReceiveBasket();
+    }
+
+    async function processReceiveBasket() {
+        const address = document.getElementById('rec_cellAddr').dataset.address;
+        if (!address) return showToast('Отсканируйте ячейку!', 'error');
+        if (receiveBasket.length === 0) return showToast('Корзина пуста', 'error');
+
+        // Обновляем количества из полей ввода
+        receiveBasket.forEach((item, index) => {
+            const input = document.getElementById(`basket_qty_${index}`);
+            if (input) item.qty = Number(input.value) || 0;
+        });
+
+        // Проверка на нулевые количества
+        for (let item of receiveBasket) {
+            if (!item.qty || item.qty <= 0) {
+                return showToast(`Введите корректное количество для ${item.sku}`, 'error');
+            }
+        }
+
+        lockButton('btnReceiveAll', 'Принять всё на склад');
+        let successCount = 0;
+
+        try {
+            for (let i = 0; i < receiveBasket.length; i++) {
+                const item = receiveBasket[i];
+                const res = await fetch(`${API_URL}?action=update&address=${encodeURIComponent(address)}&sku=${encodeURIComponent(item.sku)}&qty=${item.qty}&type=add`);
+                const data = await res.json();
+                if (!data.success) throw new Error(`Ошибка при приёме ${item.sku}: ${data.error}`);
+                successCount++;
+            }
+            showToast(`Принято ${successCount} позиций!`, 'success');
+            receiveBasket = [];
+            renderReceiveBasket();
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            unlockButton('btnReceiveAll', 'Принять всё на склад');
+        }
+    }
+
+    // =====================================================================
+    // ОТГРУЗКА, ПЕРЕМЕЩЕНИЕ, ИНВЕНТАРИЗАЦИЯ (без изменений)
+    // =====================================================================
     function loadItemsForShipment(address) {
         const listDiv = document.getElementById('ship_itemsList');
         const panel = document.getElementById('ship_actionPanel');
